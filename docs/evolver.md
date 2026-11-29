@@ -989,3 +989,41 @@ The five best from random code of `warriors/evolved/94nop/`, each against the 1,
 - **The screen with fewer cycles** (the second question of #252) does not pay. Its bar was 90% of the decided rounds by cycle 20,000: the hill has 48% and our clears 65 to 71%. At 40,000 it would be 78% and 89 to 91%, for 36% fewer instructions per round.
 
 What follows for step 2: the rule of #252 for the limit (the shortest at which the hill's ranks correlate above 0.8) gives 40,000 at best, which is no other pressure, since our clears score more there. At 8,000 cycles the run selects for a game whose ranks have little to do with the hill's, in which the clears we have are strong already. The run is queued as #252 asks, `94-short-301` (the command of the baseline with `--cycles 8000`, seed 301, 1,000 batches), to see which designs come up; its warriors are scored again under the real rules.
+
+## Islands where the backbone cannot grow: `--no-spl` on the explorers (#185)
+
+28th November 2026. Every run on the tiny hill ends with the same `SPL`/`MOV` backbone on top. #185 asks whether evolution brings anything else near 150 when that backbone cannot grow. `tiny-nospl16` is `tiny-own16` (seed 201, 16 islands with a panel of their own, 4 explorers) with `--no-spl` on its 4 explorers, islands 13 to 16. They take no migrants; the other 12 take from them. The run went to batch 2,000:
+
+```sh
+42evolve ~/42evolve.tiny-nospl16 <the options of tiny-own16> --batches 2001 --explorers 4 <16 variants>
+#   islands 1 to 12, 6 times: --island-variant "" --island-variant "--screen-members 80 --screen-rounds 8"
+#   islands 13 to 16, twice:  --island-variant "--no-spl" --island-variant "--screen-members 80 --screen-rounds 8 --no-spl"
+node tools/run-report.mjs ~/42evolve.tiny-nospl16 ~/42evolve.tiny-own16 --at 250,500,1000,1500,2000
+```
+
+Best / mean of each group of islands against the 429 warriors of `warriors/koenigstuhl/tiny`, 100 rounds. `tiny-own16`'s explorers are normal islands:
+
+| islands | batch 250 | 500 | 1,000 | 1,500 | 2,000 |
+|---|---|---|---|---|---|
+| `tiny-nospl16`, 1 to 12 | 146.6 / 144.1 | 158.0 / 155.9 | 167.4 / 165.0 | 168.8 / 166.9 | **169.5 / 167.4** |
+| `tiny-nospl16`, 13 to 16 without `SPL` | 85.4 / 73.2 | 117.8 / 82.6 | 124.0 / 84.2 | 129.2 / 97.5 | 133.2 / 98.5 |
+| `tiny-own16`, 1 to 12 | 148.6 / 142.6 | 152.8 / 151.8 | 159.5 / 157.0 | 160.1 / 158.3 | 161.6 / 159.7 |
+| `tiny-own16`, 13 to 16 | 145.4 / 143.5 | 154.5 / 151.3 | 156.2 / 155.5 | 157.8 / 156.5 | 161.3 / 157.6 |
+
+What the 4 islands without `SPL` evolved (the best by panel average at batch 2,000, its kind of style, and the island's best on the hill):
+- **Island 13:** `DJN JMP JMP DJN DJN DJN JMP DJN …`, loops of jumps (fields). It has been at 71.1 since batch 200.
+- **Island 14:** `SNE JMZ DAT MOV MOV MOV MOV JMP …`, a scanner. It has been at 124.2 since batch 1,250.
+- **Island 15:** `JMP DJN DJN DJN DJN JMN SNE DJN …` (fields). It has been at 65.6 since batch 100.
+- **Island 16:** `ADD MOV MOV MOV MOV DJN MOV MUL …`, a scanner. It stayed at 76.1 until batch 1,000, then reached 129.2 at 1,500 and 133.2 at 2,000.
+
+- **Without `SPL` nothing gets near 150.** The best of the four is 133.2, and two of them stopped under 72 by batch 200. Islands 13 and 15 have loops of jumps, the kind of design that #185 started from (`SLT`/`MUL`/`DJN` loops at 55), and they stayed where they began.
+- **Nothing of them stays on the other islands.** They sent 105 to 152 of the 400 migrants of each normal island, about a third. The line of best.red has 250 steps with 14 migrations, and none of its steps is on islands 13 to 16. All 12 normal islands end with `SPL SPL MOV …`.
+- **The normal islands of this run ended 7.7 points above those of `tiny-own16` with the same seed.** The means were 167.4 against 159.7, and the bests 169.5 against 161.6. The lead began by batch 500, at 155.9 against 151.8. The two runs differ only in the explorers: those of `tiny-own16` send the backbone to the others, those here send weak warriors of other designs. This is one seed, and runs with the same settings differ by that much (the decision rule on #183), so it does not tell whether the explorers caused the lead.
+- **Jolly Kobold XXXVI** (island 11, batch 1,641) is the best tiny warrior so far: 170.2 against the whole hill, 3.0 above Zealous Adder CXXVII, which `tiny-own16` found at batch 6,194. It is ahead against every kind, most against papers (`tools/hill-kinds.mjs --bench`, the 436 warriors of the folder):
+
+| warrior | paper | mover | scanner | stone | other | all |
+|---|---|---|---|---|---|---|
+| Jolly Kobold XXXVI | **153.9** | 150.2 | 207.0 | 159.2 | 222.2 | 170.4 |
+| Zealous Adder CXXVII | 136.1 | 146.8 | 203.6 | 155.3 | 217.9 | 166.4 |
+
+**Verdict.** The restricted islands stay far below 150: they reach 66 to 133 by batch 2,000. By the rule of #185, the backbone is the best that this representation finds on the tiny hill, and the work belongs in the representation. `--no-spl` stays, since the run with it is the best tiny run so far. Only a second seed can tell whether explorers without `SPL` make the other islands better.

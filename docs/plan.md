@@ -261,7 +261,7 @@ A C library and a pMARS-compatible command line program, with a JavaScript demo 
 
 - #172, started: two ideas of RedRace, off by default. The change `shared-target` (a far value pointing at the cell another one points at): on Origami fatal for 8% of the children and confirmed better for 10.4%, the best change measured (`shared-constant` 28% and 4.0%). `--parsimony`: of two warriors with the same results the longer one leaves. Runs with several seeds decide both; the shared hill of several lists waits for them.
 
-- #185, started: `--no-spl`, runs and islands where no warrior has `SPL`, so that the `SPL`/`MOV` backbone of the tiny hill cannot grow; as an `--island-variant` on the explorers (`--explorers`) they take no migrants and the others take from them, else they take from each other only. The run on the tiny hill (2,000 batches) says whether anything else gets near 150.
+- #185, done: `--no-spl`, runs and islands where no warrior has `SPL`, so that the `SPL`/`MOV` backbone of the tiny hill cannot grow; as an `--island-variant` on the explorers (`--explorers`) they take no migrants and the others take from them, else they take from each other only. In `tiny-nospl16` (2,000 batches) the four islands without `SPL` reached 66 to 133, and nothing of them stayed on the other islands, which ended with the backbone. That backbone is the best this representation finds on the tiny hill. The 12 normal islands ended at 167.4 on average, 7.7 above `tiny-own16` with the same seed, and their best, Jolly Kobold XXXVI at 170.2, is the best tiny warrior so far.
 
 ### M1: engine parity
 
