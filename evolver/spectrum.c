@@ -21,16 +21,28 @@
 // one if only one is given). --changes: only these kinds (the names of
 // --changes of 42evolve, without weights); a child of a kind is the same
 // with or without the others. POSIX threads; docs/evolver.md has results.
+//
+//   42spectrum --damage K --write <dir> [--damaged 16] ... <warrior.red>
+//
+// writes damaged copies of one warrior instead (#275): of --children
+// candidates, each with exactly K changes drawn by the weights of
+// genome_mix_default() as genome_breed() draws them (--changes: only those
+// kinds; crossover with the warrior itself), the first --damaged that are
+// fatal against the panel (20 points or more below the warrior) and differ
+// from each other, one per folder <dir>/island-NN, for 42evolve --islands
+// --start <dir>. Exit 1 when fewer are found.
 
 #define _POSIX_C_SOURCE 200809L
 #define _DARWIN_C_SOURCE
 
 #include <dirent.h>
+#include <errno.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "42mars.h"
@@ -164,8 +176,107 @@ static void usage(void) {
   fprintf(stderr, "usage: 42spectrum --opponents <dir> [--panel 40] [--children 250] [--rounds 50] [--confirm-rounds 200]\n"
                   "         [--seed 1] [--threads N] [--json out.json] [--changes name,name,...]\n"
                   "         [--size --cycles --processes --length --distance]\n"
-                  "         <warrior.red> ...\n");
+                  "         <warrior.red> ...\n"
+                  "       42spectrum --damage K --write <dir> [--damaged 16] [the options above] <warrior.red>\n");
   exit(2);
+}
+
+static void make_dir(const char *path) {
+  if (mkdir(path, 0777) && errno != EEXIST) {
+    fprintf(stderr, "42spectrum: cannot make %s\n", path);
+    exit(1);
+  }
+}
+
+// --damage: the first `want` of `children` candidates with exactly k changes
+// that are fatal against the panel and differ from the parent and from each
+// other, written to <dir>/island-NN. Returns the number written.
+static uint32_t damage(const genome *parent, const char *pname, const int *use, uint32_t k, uint32_t children,
+                       uint32_t want, const char *dir, m42_warrior **panel, uint32_t pn, uint64_t seed, uint32_t threads,
+                       const m42_rules *rules) {
+  const uint32_t core = rules->core_size, rounds = rules->rounds;
+  genome_mix mix = genome_mix_default();
+  uint64_t total = 0;
+  for (int c = 0; c < CH_COUNT; c++) total += mix.w[c] *= (uint32_t)use[c];
+  genome *kid = xmalloc((size_t)(children + 1) * sizeof *kid);
+  char (*ops)[160] = xmalloc((size_t)(children + 1) * sizeof *ops);
+  int *ok = xmalloc((children + 1) * sizeof *ok);
+  kid[0] = *parent;
+  ok[0] = 1;
+  const uint64_t ph = genome_hash(parent, core);
+  for (uint32_t c = 1; c <= children; c++) {
+    rng r = rng_seed(seed, 0x64616d616765u + k, c); // "damage"
+    genome x = *parent;
+    ops[c][0] = 0;
+    ok[c] = total > 0;
+    for (uint32_t n = 0; n < k && ok[c]; n++) {
+      int applied = 0;
+      for (int tries = 0; tries < 16 && !applied; tries++) {
+        uint64_t d = rng_below(&r, total);
+        int kind = 0;
+        while (d >= mix.w[kind]) d -= mix.w[kind++];
+        if ((applied = genome_change(&x, parent, &r, core, rules->max_length, kind)))
+          snprintf(ops[c] + strlen(ops[c]), sizeof ops[c] - strlen(ops[c]), "%s%s", n ? " " : "", genome_change_name(kind));
+      }
+      ok[c] = applied;
+    }
+    kid[c] = x;
+    if (ok[c] && genome_hash(&x, core) == ph) ok[c] = 0; // the changes undid each other
+  }
+  uint32_t nu = 0;
+  for (uint32_t c = 0; c <= children; c++) nu += ok[c] ? pn : 0;
+  unit *u = xmalloc((size_t)nu * sizeof *u);
+  m42_warrior **mw = xmalloc((children + 1) * sizeof *mw);
+  uint32_t *row = xmalloc((children + 1) * sizeof *row);
+  nu = 0;
+  for (uint32_t c = 0; c <= children; c++) {
+    mw[c] = ok[c] ? make(&kid[c], rules) : 0;
+    row[c] = nu;
+    for (uint32_t j = 0; j < pn && ok[c]; j++) u[nu++] = (unit){mw[c], panel[j], seed_of(seed, 1, j, rules), rounds, {0, 0, 0}};
+  }
+  run_units(u, nu, threads);
+  double parent_avg = 0;
+  for (uint32_t j = 0; j < pn; j++) parent_avg += points(u[j].s, rounds);
+  parent_avg /= pn;
+  printf("%s (%u instructions): %.1f against %u panel warriors, %u rounds; %u changes each\n", pname, parent->len, parent_avg,
+         pn, rounds, k);
+  make_dir(dir);
+  uint64_t *done = xmalloc((want + 1) * sizeof *done);
+  uint32_t written = 0;
+  for (uint32_t c = 1; c <= children && written < want; c++) {
+    if (!ok[c]) continue;
+    double avg = 0;
+    int same = 1;
+    for (uint32_t j = 0; j < pn; j++) {
+      avg += points(u[row[c] + j].s, rounds);
+      same &= memcmp(&u[row[c] + j].s, &u[j].s, sizeof u[j].s) == 0;
+    }
+    const double dv = avg / pn - parent_avg;
+    const uint64_t h = genome_hash(&kid[c], core);
+    int seen = 0;
+    for (uint32_t i = 0; i < written; i++) seen |= done[i] == h;
+    if (same || dv > -20 || seen) continue;
+    done[written++] = h;
+    char path[4096], text[GENOME_MAX * 48 + 64];
+    snprintf(path, sizeof path, "%s/island-%02u", dir, written);
+    make_dir(path);
+    snprintf(path, sizeof path, "%s/island-%02u/damaged-k%u-%u.red", dir, written, k, c);
+    FILE *f = fopen(path, "w");
+    if (!f) {
+      fprintf(stderr, "42spectrum: cannot write %s\n", path);
+      exit(1);
+    }
+    genome_text(&kid[c], core, text, sizeof text);
+    fprintf(f, ";redcode-94\n;name %s k%u %u\n;strategy damaged by 42spectrum --damage %u --seed %llu: candidate %u, %s\n"
+               ";strategy %.1f against the %u panel warriors, %.1f below the warrior\n%s",
+            pname, k, c, k, (unsigned long long)seed, c, ops[c], avg / pn, pn, -dv, text);
+    fclose(f);
+    printf("  island-%02u  candidate %4u  %+7.1f  %s\n", written, c, dv, ops[c]);
+  }
+  if (written < want) fprintf(stderr, "42spectrum: only %u of %u candidates were fatal and different\n", written, want);
+  for (uint32_t c = 0; c <= children; c++) free(mw[c]);
+  free(kid), free(ops), free(ok), free(u), free(mw), free(row), free(done);
+  return written;
 }
 
 enum { IDENTICAL, FATAL, WORSE, SAME, BETTER, CLASSES };
@@ -177,8 +288,8 @@ typedef struct {
 
 int main(int argc, char **argv) {
   m42_rules rules = m42_rules_94();
-  const char *opponents = 0, *json = 0;
-  uint32_t panel_n = 40, children = 250, rounds = 50, confirm_rounds = 200, threads = 0;
+  const char *opponents = 0, *json = 0, *write_dir = 0;
+  uint32_t panel_n = 40, children = 250, rounds = 50, confirm_rounds = 200, threads = 0, damage_k = 0, damaged = 16;
   uint64_t seed = 1;
   const char *files[64];
   uint32_t nf = 0;
@@ -196,6 +307,9 @@ int main(int argc, char **argv) {
     const unsigned long u = strtoul(v, 0, 10);
     if (!strcmp(a, "--opponents")) opponents = v;
     else if (!strcmp(a, "--json")) json = v;
+    else if (!strcmp(a, "--damage") && u >= 1 && u <= 16) damage_k = (uint32_t)u;
+    else if (!strcmp(a, "--damaged") && u >= 1 && u <= 99) damaged = (uint32_t)u;
+    else if (!strcmp(a, "--write")) write_dir = v;
     else if (!strcmp(a, "--panel")) panel_n = (uint32_t)u;
     else if (!strcmp(a, "--children")) children = (uint32_t)u;
     else if (!strcmp(a, "--rounds")) rounds = (uint32_t)u;
@@ -226,6 +340,7 @@ int main(int argc, char **argv) {
     else usage();
   }
   if (!opponents || !nf || !panel_n || !children || !rounds || !confirm_rounds || rules.max_length > GENOME_MAX) usage();
+  if (!damage_k != !write_dir || (damage_k && (nf != 1 || json))) usage(); // --damage: one warrior, no --json
   if (!threads) threads = (uint32_t)sysconf(_SC_NPROCESSORS_ONLN);
   rules.rounds = rounds;
   rules.warriors = 2;
@@ -278,6 +393,15 @@ int main(int argc, char **argv) {
     genome_from_code(&parent[i], m42_warrior_code(w), m42_warrior_length(w), m42_warrior_start(w), core);
     m42_warrior_text(w, M42_NAME, pname[i], sizeof pname[i]);
     m42_warrior_free(w);
+  }
+
+  if (damage_k) {
+    const uint32_t n = damage(&parent[0], pname[0], use, damage_k, children, damaged, write_dir, panel, pn, seed, threads, &rules);
+    for (uint32_t i = 0; i < on; i++) free(names[i]);
+    free(names);
+    for (uint32_t i = 0; i < pn_all; i++) m42_warrior_free(panel[i]);
+    free(panel), free(parent), free(pname);
+    return n < damaged;
   }
 
   FILE *out = json ? fopen(json, "w") : 0;
