@@ -990,6 +990,44 @@ The five best from random code of `warriors/evolved/94nop/`, each against the 1,
 
 What follows for step 2: the rule of #252 for the limit (the shortest at which the hill's ranks correlate above 0.8) gives 40,000 at best, which is no other pressure, since our clears score more there. At 8,000 cycles the run selects for a game whose ranks have little to do with the hill's, in which the clears we have are strong already. The run is queued as #252 asks, `94-short-301` (the command of the baseline with `--cycles 8000`, seed 301, 1,000 batches), to see which designs come up; its warriors are scored again under the real rules.
 
+## A run with short rounds: `94-short-301` (#252, step 2)
+
+29th November 2026. The command of the baseline (#196) with `--cycles 8000`, seed 301 as in `94-base-301`, 1,000 batches, binary at 377f158. It took 4 hours 24 minutes on the 32 threads in the idle class, 227 batches an hour. Seeds 303 and 304 of the baseline made about 62. Its own scores (`--select-after`) are against the 1,101 warriors of the folder under the same 8,000 cycles. Afterwards each island's best.red and the 3 best by panel average were benched under the real rules, 80,000 cycles against the 1,107:
+
+```sh
+chrt -i 0 nice -n 19 build/42evolve ~/42evolve.94-short-301 <the options of the baseline> --cycles 8000 --seed 301 --batches 1001
+node tools/run-report.mjs ~/42evolve.94-short-301 --json > short.json      # the 3 best of each island with their code
+node tools/tournament.mjs warriors/koenigstuhl/94nop --rounds 100 --bench <each of the 64 files>
+```
+
+| island | best.red: holdout at 8,000 | best.red at 80,000 | the 3 best by panel at 80,000 |
+|---|---|---|---|
+| 1 | 142.4 | 96.3 | 97.7, 97.5, 97.6 |
+| 2 | 142.8 | 96.6 | 101.1, 95.2, 94.2 |
+| 3 | 141.2 | 101.3 | 97.2, 97.0, 96.7 |
+| 4 | 143.8 | 96.0 | 96.2, 96.0, 96.0 |
+| 5 | 144.5 | 97.9 | 98.1, 98.1, 98.0 |
+| 6 | 144.8 | 97.7 | 95.5, 97.7, 95.0 |
+| 7 | 139.9 | 91.7 | 96.0, 96.0, 96.1 |
+| 8 | 143.2 | 96.1 | 98.9, 96.1, 98.8 |
+| 9 | 144.3 | 96.5 | 97.9, 98.1, 97.9 |
+| 10 | 140.3 | **103.3** | 95.7, 94.3, 95.2 |
+| 11 | 141.2 | 96.5 | 97.3, 97.3, 97.3 |
+| 12 | 143.5 | 97.0 | 96.8, 96.2, 98.0 |
+| 13 | 137.8 | 93.4 | 96.2, 96.2, 96.2 |
+| 14 | 143.1 | 97.2 | 96.7, 94.6, 94.2 |
+| 15 | 140.6 | 94.6 | 96.6, 96.5, 96.5 |
+| 16 | 143.4 | 96.6 | 95.1, 95.1, 95.1 |
+
+Against the 1,101 at 8,000 cycles the best of the run was 131.8 at batch 100, 137.2 at 300, 138.1 at 500 and 138.5 at 800, the mean of the islands' best 128.3, 134.3, 136.6 and 137.5.
+
+- **Under the real rules all 64 score 91.7 to 103.3**, mean 96.7. The best of the run is 103.3 and the mean of the islands' best 98.1, against 126.8 ± 7.1 and 124.0 for the baseline at batch 1,000. Even seed 301 of the baseline at batch 100 had more, 105.9 and 100.4.
+- **The order does not carry over.** Islands 3 and 10 are the only ones above 100 at 80,000 cycles and among the lowest against the holdout at 8,000. This is the rank correlation of step 1 (0.32 at 10,000 cycles) in the run.
+- **Other designs on top, but no clear.** All 48 best of the 16 islands are scanners of 47 to 97 instructions, in 34 designs, the largest 3 of 48 on one island. No `SPL`/`MOV`/`DJN` clear came up, although step 1 found that they suit short rounds. The families on top now (Raccoon, Basilisk) took their islands between batches 100 and 978. Before them other families held those places (Leech on 11 islands, Mongoose, Sloth, Stingray and others), with stones on 4 islands and a paper on one.
+- **They lose where our clears win.** Silver Basilisk II (island 10, 84 instructions, 103.3) scores 58.0 against papers, 124.6 against movers, 100.0 against scanners and 124.7 against stones (`tools/hill-kinds.mjs`). Spiky Mongoose XVI scores 53.9, 119.6, 190.3 and 199.1 (#245). Against papers and movers the two are close, and against the other half of the hill the scanner is 75 to 90 points behind. Keen Basilisk, the best.red of batch 500, scored the same way: 96.0 in all, 46.0 against papers.
+
+Verdict. Rounds of 8,000 cycles select warriors that are 23 to 26 points below the baseline under the real rules, so no warrior of the run goes into `warriors/evolved/`. Step 3 is not run, although the designs on top differ from the baseline's, as its rule asks. It would start a run under the real rules from lists whose best scores 103 there. Against papers, which is the gap of #245, these lists have nothing the clears lack (58 against 54). The run is 4 times as fast, but that does not make up for a game whose ranks are not the hill's. Islands with rounds of their own length (the follow-up of step 3) are not taken up.
+
 ## Islands where the backbone cannot grow: `--no-spl` on the explorers (#185)
 
 28th November 2026. Every run on the tiny hill ends with the same `SPL`/`MOV` backbone on top. #185 asks whether evolution brings anything else near 150 when that backbone cannot grow. `tiny-nospl16` is `tiny-own16` (seed 201, 16 islands with a panel of their own, 4 explorers) with `--no-spl` on its 4 explorers, islands 13 to 16. They take no migrants; the other 12 take from them. The run went to batch 2,000:
