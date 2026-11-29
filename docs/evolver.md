@@ -1057,3 +1057,22 @@ Candidates are what the passes played (the `optimize-try` events); all are on th
 - **The neighborhood is small.** Some 10,000 to 42,000 pairs of fields per warrior play their first 20 rounds in 2 to 15 minutes, so the search is not limited by time.
 
 Verdict. No warrior gained 2 points, so none goes into `warriors/evolved/`, and the second step of #249 (the search inside a run, on each island's best) is not built. The gap to the hill is not in the constants or the fields of the designs we have, so it has to come from other designs (#245). The moves stay in, as the test of whether a design is tuned out: a new design that takes steps here was not done yet.
+
+## A panel that climbs the hill: `tiny-ladder16` (#247)
+
+29th November 2026. `--ladder` replaces a panel warrior that the list beats with a stronger hill warrior of the same kind, every 10 batches, so the panel climbs the hill with the list. `tiny-ladder16` is `tiny-own16` (seed 201) with `--ladder` at its defaults, run to batch 1,500. Best / mean of the 16 islands against the 429 warriors of `warriors/koenigstuhl/tiny`, 100 rounds:
+
+```sh
+node tools/run-report.mjs ~/42evolve.tiny-ladder16 ~/42evolve.tiny-own16 --at 250,500,750,1000,1500
+```
+
+| batch | 250 | 500 | 750 | 1,000 | 1,500 |
+|---|---|---|---|---|---|
+| `tiny-own16` | 148.6 / 142.8 | 154.5 / 151.6 | 157.3 / 154.7 | 159.5 / 156.6 | 160.1 / 157.9 |
+| `tiny-ladder16` | 143.0 / 139.0 | 151.7 / 148.1 | 155.1 / 152.0 | 158.0 / 155.9 | 160.6 / 158.0 |
+
+- **The ladder starts slower and is even by batch 1,500.** The island bests end between 155.4 and 160.6. best.red is Quantum Hamster XV (island 15), 161.8 at batch 1,450.
+- **Other openings are on top.** Among the 48 best of 16 islands, `DAT SPL MOV MOV SPL MOV …` is on 6 islands, as fields, scanners, movers and stones. `SUB SPL MOV MOV SPL MOV …` is on 3 islands, as stones, and there are 10 designs more. `tiny-own16` had `MOV SPL MOV MOV MOV SPL …` and `SPL MOV SPL MOV …` on top. Behind the openings, all of them are the same `SPL`/`MOV` backbone.
+- **The gap is where it was.** By the kind of the opponent (`tools/hill-kinds.mjs --bench`), Quantum Hamster XV scores 136.0 against papers, 139.6 against movers, 195.8 against scanners and 146.0 against stones, 159.9 in all. Jolly Kobold XXXVI (#185) scores 153.9, 150.2, 207.0 and 159.2.
+
+**Verdict.** The panel that climbs gives the same score, with other openings on the same backbone, and no gain against papers. By #247 the '94 runs follow only if the tiny run changes the designs on top. The openings changed and the score did not, so the '94 runs are not made (Martin, 29th November 2026). `--ladder` stays in, off by default.
