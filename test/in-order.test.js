@@ -57,6 +57,18 @@ test('in-order: --logs keeps the whole output, and all commands passing is exit 
   assert.equal(readFileSync(join(logs, '1.txt'), 'utf8'), 'a\nb\nc\n');
 });
 
+test('in-order: a failed command also shows the lines above its tail that name a failed test', () => {
+  const tests = join(tmp, 'tests.txt');
+  // the second line of the tail names one too: shown once; a command that passed shows only its tail
+  writeFileSync(tests, "printf 'ok 1 - a\\nnot ok 2 - b\\n  ✖ c (1ms)\\nx\\nnot ok 3 - d\\n'; exit 1\nprintf 'not ok 1 - a\\nx\\ny\\n'\n");
+  const r = run(tests, '--tail', '2');
+  assert.equal(r.out, [
+    "$ printf 'ok 1 - a\\nnot ok 2 - b\\n  ✖ c (1ms)\\nx\\nnot ok 3 - d\\n'; exit 1", 'not ok 2 - b', '  ✖ c (1ms)', '...', 'x', 'not ok 3 - d', 'exit 1, N s', '',
+    "$ printf 'not ok 1 - a\\nx\\ny\\n'", 'x', 'y', 'exit 0, N s', '',
+    'ALL DONE: 2 commands, 1 failed', '',
+  ].join('\n'));
+});
+
 test('in-order: wrong arguments are refused', () => {
   assert.match(run().stderr, /no file with commands/);
   assert.equal(run().status, 2);
