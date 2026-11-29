@@ -626,6 +626,58 @@ test('42spectrum: every child of every change counted once, the same result on a
   assert.match(bad.stderr, /--changes takes these names: opcode .* tune random-loop shared-target$/m);
 });
 
+test('42spectrum --damage: fatal children with exactly k changes, one per island folder (#275)', { skip }, () => {
+  const parent = join(root, 'warriors/evolved/tiny/zealous-adder-cxxvii.red');
+  const args = ['--opponents', join(root, 'warriors/koenigstuhl/tiny'), '--size', '800', '--cycles', '8000', '--processes', '800',
+    '--length', '20', '--distance', '20', '--panel', '6', '--rounds', '8'];
+  const damage = (threads, dir, more = []) => {
+    const r = spawnSync(spectrum, [...args, '--damage', '2', '--damaged', '4', '--children', '40', '--threads', threads, '--write', dir, ...more, parent], { encoding: 'utf8', timeout: 120000 });
+    assert.equal(r.status, 0, r.stderr);
+    return readdirSync(dir).sort().map((d) => readdirSync(join(dir, d)).map((f) => [d, f, readFileSync(join(dir, d, f), 'latin1')])).flat();
+  };
+  const one = damage('1', join(tmp, 'damage1'));
+  assert.deepEqual(damage('3', join(tmp, 'damage3')), one);
+  assert.deepEqual(one.map(([d]) => d), ['island-01', 'island-02', 'island-03', 'island-04']);
+  const codes = new Set();
+  // the parent's average against the same panel, from the spectrum's own run
+  const avgOf = (file, out) => {
+    const r = spawnSync(spectrum, [...args, '--children', '1', '--changes', 'opcode', '--json', out, file], { encoding: 'utf8', timeout: 120000 });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(readFileSync(out, 'utf8')).warriors[0].panelAvg;
+  };
+  const parentAvg = avgOf(parent, join(tmp, 'damage-parent.json'));
+  for (const [d, f, text] of one) {
+    const m = /^;name Zealous Adder CXXVII k2 (\d+)\n;strategy damaged by 42spectrum --damage 2 --seed 1: candidate (\d+), (\S+) (\S+)\n;strategy (\S+) against the 6 panel warriors, (\S+) below the warrior\n/.exec(text.slice(text.indexOf(';name')));
+    assert.ok(m, `${d}/${f}:\n${text}`);
+    assert.equal(f, `damaged-k2-${m[1]}.red`);
+    assert.equal(m[1], m[2]);
+    const code = text.split('\n').filter((l) => !l.startsWith(';')).join('\n');
+    assert.ok(!codes.has(code), `${d} repeats an earlier one`);
+    codes.add(code);
+    // the file is the child that was measured: the same average again, and fatal
+    const avg = avgOf(join(tmp, 'damage1', d, f), join(tmp, `damage-${d}.json`));
+    assert.equal(avg.toFixed(1), m[5], d);
+    assert.ok(parentAvg - avg >= 20, `${d}: ${parentAvg} - ${avg}`);
+    assert.equal((parentAvg - avg).toFixed(1), m[6], d);
+  }
+  // only opcode changes: both names are opcode
+  for (const [, , text] of damage('2', join(tmp, 'damage-op'), ['--changes', 'opcode'])) assert.match(text, /candidate \d+, opcode opcode\n/);
+  // the Imp has 1 instruction: 60 new opcodes repeat, and each code is written once
+  const impDir = join(tmp, 'damage-imp');
+  const imp = spawnSync(spectrum, [...args, '--damage', '1', '--damaged', '60', '--children', '60', '--changes', 'opcode', '--write', impDir, join(root, 'warriors/imp.red')], { encoding: 'utf8', timeout: 120000 });
+  assert.equal(imp.status, 1, imp.stderr);
+  const impCodes = readdirSync(impDir).map((d) => readdirSync(join(impDir, d)).map((f) => readFileSync(join(impDir, d, f), 'latin1').split('\n').filter((l) => !l.startsWith(';')).join('\n'))).flat();
+  assert.ok(impCodes.length >= 2 && impCodes.length < 20, `${impCodes.length}`);
+  assert.equal(new Set(impCodes).size, impCodes.length);
+  // fewer fatal ones than asked: what there is, and exit 1
+  const few = spawnSync(spectrum, [...args, '--damage', '1', '--damaged', '50', '--children', '5', '--write', join(tmp, 'damage-few'), parent], { encoding: 'utf8', timeout: 120000 });
+  assert.equal(few.status, 1);
+  assert.match(few.stderr, /only \d of 50 candidates were fatal and different/);
+  // --damage needs --write and one warrior
+  for (const bad of [['--damage', '1', parent], ['--write', join(tmp, 'damage-bad'), parent], ['--damage', '1', '--write', join(tmp, 'damage-bad'), parent, parent], ['--damage', '0', '--write', join(tmp, 'damage-bad'), parent]])
+    assert.equal(spawnSync(spectrum, [...args, ...bad], { encoding: 'utf8' }).status, 2, bad.join(' '));
+});
+
 test('panel warriors never leave, also the weakest', { skip }, () => {
   // a panel of 6 tiny hill warriors and one that dies in its first cycle
   const opp = join(tmp, 'opponents');
