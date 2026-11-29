@@ -47,7 +47,6 @@ params default_params(void) {
   p.seed = 1;
   p.changes = genome_mix_default();
   p.ladder_every = 10;
-  p.yield_half = 100;
   p.learn_every = 20;
   p.learn_window = 100;
   p.ladder_above = 200;
@@ -68,7 +67,7 @@ static void usage(void) {
           "         [--batch 128] [--survivors N] [--rounds 100] [--screen-rounds 20] [--screen-factor 0.8]\n"
           "         [--bench-every 10] [--bench-rounds 100] [--alpha 1] [--sd opponent|sum]\n"
           "         [--reintroduce 0.02] [--init-length 10] [--seed 1] [--draw-seed S]\n"
-          "         [--parents value|duel|yield [--yield-half 100]] [--start <dir>] [--changes name=weight,...]\n"
+          "         [--parents value|duel] [--start <dir>] [--changes name=weight,...]\n"
           "         [--panel-choice picked|random|kinds] [--pick-sample 300] [--panel-files a.red,b.red,...]\n"
           "         [--screen-members N] [--screen-stop z | --screen-check z] [--stage N (screen rounds; 0 none)]\n"
           "         [--fill | --no-fill] [--panel-rounds N] [--diversity all|panel] [--average all|panel]\n"
@@ -148,7 +147,6 @@ typedef struct {
   int panel_choice_given, draw_seed_given, positions_given, pushoff_given, genome_given, migrate_given;
   int events_given; // --events
   int ladder_option; // --ladder-every or --ladder-above given
-  int yield_option;  // --yield-half given
   int learn_option;  // --learn-every or --learn-window given
   int variant_default; // the variants of new_island_defaults(), not given
   const char *pushoff_fallback; // the option that made the default push-off value, not pareto-sd (#199)
@@ -166,12 +164,17 @@ typedef struct {
   const char *optimize_file; // --optimize: no run, the constants of this warrior
 } cli;
 
-// The options removed after 1.1.0 (#193): refused with a message, also in an
-// --island-variant (a state that used one: load_state()).
-static const char *const removed_options[] = {"--map-elites", "--specialists", "--niche", "--sharing", "--simple",
-                                              "--noise", "--difference", "--select", "--rotate", "--race", "--race-keep",
-                                              "--tune-novel", "--fractions", "--prior", "--refactor",
-                                              "--leaf-restart", "--nemesis-every", 0};
+// The options removed after 1.1.0 (#193, #271), with the issue that removed
+// them: refused with a message, also in an --island-variant (a state that
+// used one: load_state()).
+static const struct {
+  const char *option;
+  int issue;
+} removed_options[] = {
+    {"--map-elites", 193}, {"--specialists", 193}, {"--niche", 193},      {"--sharing", 193},    {"--simple", 193},
+    {"--noise", 193},      {"--difference", 193},  {"--select", 193},     {"--rotate", 193},     {"--race", 193},
+    {"--race-keep", 193},  {"--tune-novel", 193},  {"--fractions", 193},  {"--prior", 193},      {"--refactor", 193},
+    {"--leaf-restart", 193}, {"--nemesis-every", 193}, {"--yield-half", 271}, {0, 0}};
 
 // An option of the command line whose value need not be a number (a word,
 // a folder, a file; --tie-points takes what strtod() reads, d), into c: 1
@@ -223,8 +226,11 @@ static int option_text(cli *c, const char *a, const char *v, double d, int *rc) 
   else if (!strcmp(a, "--parents")) {
     if (!strcmp(v, "value")) p->parents = PARENTS_VALUE;
     else if (!strcmp(v, "duel")) p->parents = PARENTS_DUEL;
-    else if (!strcmp(v, "yield")) p->parents = PARENTS_YIELD;
-    else usage();
+    else if (!strcmp(v, "yield")) { // #248 lost its gate
+      fprintf(stderr, "42evolve: --parents yield was removed after 1.1.0 (#271)\n");
+      *rc = 2;
+      return 1;
+    } else usage();
   } else if (!strcmp(a, "--panel-choice")) {
     c->panel_choice_given = 1;
     if (!strcmp(v, "picked")) p->panel_random = PANEL_PICKED;
@@ -333,7 +339,6 @@ static void option_number(cli *c, const char *a, int number, double d, uint32_t 
   else if (!strcmp(a, "--panel-rounds")) p->panel_rounds = u, c->panel_rounds_given = 1;
   else if (!strcmp(a, "--pick-sample")) p->pick_sample = u;
   else if (!strcmp(a, "--ladder-every")) p->ladder_every = u, c->ladder_option = 1;
-  else if (!strcmp(a, "--yield-half")) p->yield_half = u, c->yield_option = 1;
   else if (!strcmp(a, "--learn-every")) p->learn_every = u, c->learn_option = 1;
   else if (!strcmp(a, "--learn-window")) p->learn_window = u, c->learn_option = 1;
   else if (!strcmp(a, "--ladder-above")) p->ladder_above = d, c->ladder_option = 1;
@@ -386,9 +391,9 @@ static int parse_cli(int argc, char **argv, cli *c) {
       c->dir = a;
       continue;
     }
-    for (const char *const *o = removed_options; *o; o++)
-      if (!strcmp(a, *o)) {
-        fprintf(stderr, "42evolve: %s was removed after 1.1.0 (#193)\n", a);
+    for (int k = 0; removed_options[k].option; k++)
+      if (!strcmp(a, removed_options[k].option)) {
+        fprintf(stderr, "42evolve: %s was removed after 1.1.0 (#%d)\n", a, removed_options[k].issue);
         return 2;
       }
     if (!strcmp(a, "--fill") || !strcmp(a, "--no-fill")) { // the options without a value
@@ -446,7 +451,6 @@ static const char *new_run_defaults(cli *c) {
   if (!p->opponents[0]) usage();
   if (p->optimize_moves && !c->optimize_file) return "--optimize-moves with --optimize";
   if (c->ladder_option && !p->ladder) return "--ladder-every and --ladder-above with --ladder";
-  if (c->yield_option && p->parents != PARENTS_YIELD) return "--yield-half with --parents yield";
   if (c->learn_option && !p->changes_learn) return "--learn-every and --learn-window with --changes-learn";
   // new runs: generators (docs/evolver-gen.md), not for --optimize, which keeps lists
   if (!c->genome_given && !c->optimize_file) p->gen = 1;
