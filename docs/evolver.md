@@ -1180,3 +1180,36 @@ node tools/run-report.mjs ~/42evolve.gate-<arm>-<seed> --at 100
 | `--parents yield` | 88.95 | 86.6 | 121.4 | 85.9, 88.0, 93.0 |
 
 The arm was 1.33 below the control per island, with a standard error of 2.35, and ahead on 23 of 48 islands. By seed the difference was −1.4, −8.5 and +6.0, so most of it is noise between seeds. The gate failed by its rule, and no long run followed. `--parents yield` and `--yield-half` were removed in #271 (Martin, 29th November 2026). The success of a child stayed in, since `--changes-learn` (#251) learns from it, and that gate passed: +0.23 on the same 48 islands.
+
+## Change weights that follow what stays: `--changes-learn` (#251)
+
+30th November 2026. With `--changes-learn` each island sets the weights of the changes itself. Every 20 batches, over the last 100, it counts for each kind the evaluated children that had a change of that kind and the successes among them. A success is the one of `--parents yield` (#248): still in the list after its batch, and no twin of its first parent. The rate of a kind, pulled toward the mean rate while it has few children, scales its weight of `--changes`, kept between a quarter and 4 times that weight. The idea comes from the fourth comparison above: a search for a design wants the big changes, a design that is there wants the small ones.
+
+**The gate** (the 48 islands of #248, batch 100) passed: 90.51 against the control's 90.28, +0.23 per island with a standard error of 1.65, ahead on 22 of 48.
+
+**The long run.** `tiny-learn16` is `tiny-own16` (seed 201, 16 islands with a panel of their own, 4 explorers) with `--changes-learn` at its defaults, to batch 2,000. Best / mean of the islands against the 429 warriors of `warriors/koenigstuhl/tiny`, 100 rounds (`tools/run-report.mjs --at …`, the end with `--bench`):
+
+| run | batch 400 | 800 | 1,200 | 1,600 | 2,000 |
+|---|---|---|---|---|---|
+| `tiny-own16` | 152.3 / 149.1 | 157.2 / 155.4 | 159.3 / 156.7 | 160.3 / 158.1 | 161.6 / 159.2 |
+| `tiny-learn16` | 147.4 / 143.8 | 151.3 / 148.6 | 156.5 / 152.6 | 156.9 / 155.0 | **157.2 / 155.3** |
+
+**The weights over the run**, as multiples of the weight of `--changes`: the mean over the 16 islands, with the lowest and the highest island. The first row is the share of the draws that change only fields (modes, modifiers, operands, constants, `org`); with the weights of `--changes` it is 36%:
+
+| | batch 100 | 500 | 1,000 | 2,000 |
+|---|---|---|---|---|
+| share of field changes | 40% (37 to 43) | 43% (38 to 51) | 45% (37 to 52) | 43% (37 to 49) |
+| `constant` | 1.42 (1.23 to 1.63) | 2.01 (1.48 to 2.48) | 1.95 (1.45 to 2.23) | 1.85 (1.27 to 2.42) |
+| `a-operand` | 1.23 | 1.10 | 1.12 | 1.12 |
+| `opcode` | 0.89 | 0.48 (0.27 to 0.64) | 0.55 | 0.46 (0.26 to 0.73) |
+| `replace` | 0.84 | 0.52 | 0.54 | 0.48 |
+| `insert` | 0.82 | 0.73 | 0.64 | 0.69 (0.45 to 1.38) |
+| `delete` | 0.74 | 0.56 | 0.70 | 0.67 |
+| `crossover-insert` | 0.93 | 0.96 (0.50 to 1.63) | 0.84 | 0.95 (0.58 to 1.50) |
+| `org` | 0.61 | 0.58 | 0.53 | 0.65 |
+
+- **The weights move from instruction changes to number changes by batch 500 and then stay.** `constant` doubles, `opcode` and `replace` halve. That is what a design that is there wants, as expected. 1.8 to 3% of the children count as a success.
+- **The islands differ in details, not in direction.** Island 7 had `crossover-insert` at 1.35 at batch 500 and 0.63 at the end. By batch 1,600, 37 of the 48 best shared one `SPL MOV MOV MOV …` design, against 31 families among the 48 best of `tiny-own16` at the same batch. So islands with different designs could not be compared at the end.
+- **The run fell behind from the start and never caught up.** At batch 100 its mean was 14 points below the control's, and it ended 4.4 below on the best and 3.9 on the mean. The learned weights tune what is there, and the run settled on one design sooner.
+
+**Verdict** (Martin, 30th November 2026): below the control, so the weights stay fixed. There is no '94 run, and `--changes-learn` stays as an option. A success of "stayed in the list" rewards the changes that tune the design on top. A change that starts a better design rarely stays in one step (#275), so no weights learned from that signal can favour it.
