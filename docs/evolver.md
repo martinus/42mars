@@ -1068,6 +1068,51 @@ What the 4 islands without `SPL` evolved (the best by panel average at batch 2,0
 
 **Verdict.** The restricted islands stay far below 150: they reach 66 to 133 by batch 2,000. By the rule of #185, the backbone is the best that this representation finds on the tiny hill, and the work belongs in the representation. `--no-spl` stays, since the run with it is the best tiny run so far. Only a second seed can tell whether explorers without `SPL` make the other islands better.
 
+**Another seed** (30th November 2026). `tiny-nospl16-217` is the same command with `--seed 217`; its control is `tiny-own16-217`. The rule, set before the results: the mean of islands 1 to 12 at batch 2,000 against the control's, with explorers without `SPL` ahead on both new seeds and 4 points ahead in the mean over all three to go on to a '94 run. Being behind on one seed means the lead was noise. Against the 429 warriors of the folder, 100 rounds (`tools/run-report.mjs --at 2000 --bench`):
+
+| seed | `tiny-own16`, islands 1 to 12 | `tiny-nospl16`, islands 1 to 12 | best of `tiny-nospl16` |
+|---|---|---|---|
+| 201 | 159.7 | 167.4 | 169.5 |
+| 217 | 157.2 | **154.9** | 158.8 |
+
+On seed 217 the normal islands end 2.4 points behind their control, and the 4 islands without `SPL` end at 70 to 122. That decides the rule, so the run of seed 233 was stopped at batch 803. **The lead of seed 201 was the noise of one seed:** explorers without `SPL` do not make the other islands better, and there is no '94 run of them. `--no-spl` stays as a tool to test a representation.
+
+## Groups of islands that play each other: `--groups` (#183)
+
+29th and 30th November 2026. A panel of hill warriors gives a fixed pressure, and runs settle on one design. With `--groups K` the 16 islands form K groups. Migration stays within a group, and part of each island's panel is the current best of the other groups, with a hall of fame of earlier ones. The runs are `tiny-own16` with `--groups 2` or `--groups 4`, to batch 2,000, against `tiny-own16` without groups on the same seed:
+
+```sh
+42evolve ~/42evolve.tiny-groups4-217 <the options of tiny-own16> --seed 217 --batches 2001 --groups 4
+node tools/run-report.mjs ~/42evolve.tiny-own16-217 ~/42evolve.tiny-groups4-217 --at 2000 --bench --opponents warriors/koenigstuhl/tiny
+```
+
+The rule, set before the results: a groups run is worth it if it beats 169.5 (`tiny-nospl16`), or if the best of one group scores more against the hill's papers than Jolly Kobold XXXVI (153.9). It is not worth it if it ends below its control. In between, Martin decides. After seed 201 ended in between, he chose 2 more seeds, with the rule per seed. Best / mean of the islands at batch 2,000, against the 429 warriors of the folder, 100 rounds:
+
+| seed | `tiny-own16` | `tiny-groups4` | `tiny-groups2` |
+|---|---|---|---|
+| 201 | 161.6 / 159.2 | 163.1 / 155.8 | 158.8 / 156.0 |
+| 217 | 161.6 / 157.7 | **156.6 / 151.6** | |
+| 233 | 160.4 / 157.2 | **155.9 / 149.9** | |
+
+The best.red of every island against the hill by kind (`tools/hill-kinds.mjs --bench`, the 436 warriors of the folder), the range of each group of `tiny-groups4`:
+
+| seed | group | islands | paper | all |
+|---|---|---|---|---|
+| 217 | 1 | 1 to 4 | 117 to 126 | 154.7 to 155.0 |
+| 217 | 2 | 5 to 8 | 110 to 117 | 154.0 to 157.3 |
+| 217 | 3 | 9 to 12 | 99 to 116 | 148.2 to 152.3 |
+| 217 | 4 | 13 to 16 | 108 to 113 | 143.4 to 145.3 |
+| 233 | 1 | 1 to 4 | 95 to 126 | 143.5 to 150.5 |
+| 233 | 2 | 5 to 8 | 121 to 127 | 151.1 to 154.1 |
+| 233 | 3 | 9 to 12 | 101 to 109 | 145.6 to 149.5 |
+| 233 | 4 | 13 to 16 | 97 to 108 | 142.4 to 145.5 |
+
+- **With groups, both new seeds end 4.5 to 5 points below their control,** best and mean alike. The groups differ in level: on both seeds group 4 ends 9 to 12 points below the best island. A likely cause, not measured: a group whose panel holds the warriors of a weak group learns against weak warriors.
+- **Against papers they score less, not more.** The best against papers is 127.1, 27 points below Jolly Kobold XXXVI. On seed 201 Humble Kitten II reached 154.3, the only time.
+- **Different designs on top, as on seed 201** (32 families among the 48 best on seed 217, against 30 without groups), but none of them is better on the hill.
+
+**Verdict.** By the rule, groups are not worth it: on 2 of 3 seeds they end below the control, and on the third within the noise. #183 is closed, and there is no '94 run. `--groups` stays as an option.
+
 ## Tuning by moves of two things at once: `--optimize-moves` (#249)
 
 29th November 2026. `--optimize` moves one constant at a time, and it found nothing on warriors that evolution had tuned ("The constants of a warrior"). #249 adds the moves that change two things together, `--optimize-moves fields,pairs,field-pairs`. On warriors of a few instructions this neighborhood can be searched completely. The test covers the six '94 warriors of #196 (the five best from random code and Wiry Bumblebee XX, the best of the baseline) and two tiny warriors, under the tiny rules for those. Each warrior was run once per kind of move, against a panel of 200 drawn from the folder, at 200 rounds. Afterwards `optimized.red` was benched against the whole folder:
