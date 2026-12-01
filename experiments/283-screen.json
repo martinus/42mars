@@ -1,0 +1,14 @@
+{
+  "issue": 283,
+  "name": "screen",
+  "question": "From Origami, do islands with --screen-members 80 --screen-rounds 8 score more than plain ones? In origami275-k0 they were 4.1 ± 1.8 behind at batch 100, in a comparison nobody planned.",
+  "bed": "sprint",
+  "commit": "f918da8",
+  "start": "warriors/origami.red",
+  "arms": [
+    { "name": "plain", "options": "" },
+    { "name": "screen80", "options": "--screen-members 80 --screen-rounds 8" }
+  ],
+  "seeds": [502, 503],
+  "reuse": { "283-screen-502": "sprint-screen-502" }
+}

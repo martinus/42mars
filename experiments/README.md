@@ -1,0 +1,40 @@
+# Experiments of the evolver's lab
+
+One JSON file per experiment, `<issue>-<name>.json`, committed before its runs: the question and the rule are set before the results. [`tools/lab.mjs`](../tools/lab.mjs) plays them (`add`, `run`, `verdict`, `status`, `ledger`); the test beds, their noise and their rules are in [`docs/evolver.md`](../docs/evolver.md), "The lab".
+
+```json
+{
+  "issue": 283,
+  "name": "screen",
+  "question": "From Origami, do islands with --screen-members 80 --screen-rounds 8 score more than plain ones?",
+  "bed": "sprint",
+  "commit": "f918da8",
+  "start": "warriors/origami.red",
+  "arms": [
+    { "name": "plain", "options": "" },
+    { "name": "screen80", "options": "--screen-members 80 --screen-rounds 8" }
+  ],
+  "seeds": [502, 503]
+}
+```
+
+| field | |
+|---|---|
+| `issue`, `name` | the GitHub issue and a short name; the runs are `~/42evolve.<issue>-<name>-<seed>`, with the arm's name before the seed when the arms are runs |
+| `question` | what the experiment asks, in a sentence; it goes into the verdict and the ledger |
+| `bed` | `sprint`: '94 from a start warrior, the arms as the island variants of one run, to batch 50. `tiny500`: the tiny hill from random code, a run per arm and seed, to batch 500 |
+| `commit` | the commit of `main` whose `42evolve` plays it (or `binary`, a path, for a test) |
+| `arms` | the control first; each with `name` and `options` (what 42evolve gets for it), in a sprint also `start` |
+| `seeds` | a sprint plays them one after the other, the next one only when the rule leaves an arm open; `tiny500` plays every arm with every seed |
+| `start` | a warrior, a folder of warriors, or a folder of `island-NN` folders (the nth island of an arm takes the nth) |
+| `islands`, `checkpoints` | other than the bed's 16 islands and its batches of the scores (25 and 50; 250 and 500) |
+| `rule` | `"none"` for a table without a verdict; or other numbers than the bed's `drop`, `keep`, `stop` |
+| `budgetHours`, `approved` | 8 hours by default; more needs `"approved": "<who, when>"` |
+| `reuse` | `{ "<a run of the plan>": "<the name of a run that exists>" }`: that run is read, never started |
+
+## Ledger
+
+The finished experiments (`node tools/lab.mjs ledger`). The differences are points against the 1,107 '94 warriors per 100 rounds for a sprint, against the 429 tiny ones for `tiny500`.
+
+| date | issue | experiment | bed | question | arms against the control | verdict | hours |
+|---|---|---|---|---|---|---|---|
