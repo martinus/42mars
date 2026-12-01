@@ -5,10 +5,11 @@
 // designs we know: Dwarf a stone, Lantern a stone, Imp an imp, Origami a
 // paper, Seeker a scanner.
 
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assemble, createMarsSync } from '../wasm/42mars.js';
@@ -63,4 +64,22 @@ test('tools/style.mjs grades a folder, refuses an unknown option', () => {
   const bad = spawnSync(process.execPath, [join(root, 'tools/style.mjs'), '--x'], { encoding: 'utf8', timeout: 60000 });
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /unknown option --x/);
+});
+
+test('tools/style.mjs tells files of the same name apart by their folders, refuses a folder without .red files', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'style-test-'));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [island, w] of [['island-01', 'origami'], ['island-02', 'seeker']]) {
+    mkdirSync(join(dir, island));
+    copyFileSync(join(root, 'warriors', `${w}.red`), join(dir, island, 'best.red'));
+  }
+  const files = ['island-01', 'island-02'].map((i) => join(dir, i, 'best.red'));
+  const r = spawnSync(process.execPath, [join(root, 'tools/style.mjs'), ...files, join(root, 'warriors/dwarf.red')], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^island-01\/best\.red +copies itself with many processes \(paper\)/m);
+  assert.match(r.stdout, /^island-02\/best\.red +reads far cells/m);
+  assert.match(r.stdout, /^dwarf\.red +/m);
+  const empty = spawnSync(process.execPath, [join(root, 'tools/style.mjs'), dir], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(empty.status, 2);
+  assert.match(empty.stderr, /no \.red files in it/);
 });
