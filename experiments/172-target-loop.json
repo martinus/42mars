@@ -1,0 +1,15 @@
+{
+  "issue": 172,
+  "name": "target-loop",
+  "question": "From Origami, do islands with shared-target=40 (#172) or random-loop=30 (#201) added to the weights of the changes score more than islands with the weights of the baseline?",
+  "bed": "sprint",
+  "commit": "8b4b747",
+  "start": "warriors/origami.red",
+  "islands": 24,
+  "arms": [
+    { "name": "control", "options": "" },
+    { "name": "shared-target", "options": "--changes opcode=81,modifier=81,a-mode=54,b-mode=54,a-operand=108,b-operand=108,org=27,replace=27,insert=100,delete=100,duplicate=70,move=70,crossover-insert=60,crossover-replace=60,repeat=30,count=40,fold=30,unroll=15,index=40,expression=40,constant=40,extract=20,parameter=20,call=25,inline=10,transplant=15,shared-target=40" },
+    { "name": "random-loop", "options": "--changes opcode=81,modifier=81,a-mode=54,b-mode=54,a-operand=108,b-operand=108,org=27,replace=27,insert=100,delete=100,duplicate=70,move=70,crossover-insert=60,crossover-replace=60,repeat=30,count=40,fold=30,unroll=15,index=40,expression=40,constant=40,extract=20,parameter=20,call=25,inline=10,transplant=15,random-loop=30" }
+  ],
+  "seeds": [521, 522]
+}
