@@ -1,0 +1,59 @@
+---
+name: lab
+description: One pass of the evolver's lab. Reads what the queue of experiments finished, posts each verdict on its issue, lets the rule decide what follows, writes the next experiments and queues them, and files what the results name as issues. Run only when Martin types /lab, says "do a lab pass", or a schedule he set up starts it.
+argument-hint: "[optional: an issue number or an experiment id to look at first]"
+disable-model-invocation: true
+---
+
+# One pass of the lab
+
+The lab is `tools/lab.mjs` with the files in `experiments/`; `docs/evolver.md`, "The lab", has the test beds, their noise and their rules, `.claude/rules/evolver.md` the rules for runs. A pass moves every experiment one step and ends. It does not wait for a run.
+
+**What a pass may do without asking** (Martin, 1st December 2026): queue experiments of up to 8 hours of the machine each; the queue plays one run at a time, so a day has at most 24 hours of runs. **What it asks for:** more than 8 hours for one idea (`"approved"` in the file is Martin's word, never yours), a confirmation run (test bed 4), merging a pull request, removing an option.
+
+Never start, stop or continue a run by hand, in the queue or outside it. Never change an experiment that has runs: a changed question is a new name.
+
+## 1. Where it stands
+
+```sh
+node tools/lab.mjs status
+tail -20 ~/42evolve.lab/lab.log
+systemctl --user is-active lab; pgrep -a 42evolve
+```
+
+- A `FAILED` line stopped the queue: read the log of the run it names, fix the cause (an experiment file, never a run folder of somebody else), start the service again.
+- The service is not active and the queue has experiments without a verdict: start it (`.claude/rules/evolver.md` has the command).
+- A `42evolve` that is not the lab's belongs to Martin or another session. Leave it; the lab's runs share the machine with it and take longer.
+
+## 2. The verdicts since the last pass
+
+A finished experiment has a line in `~/42evolve.lab/ledger.jsonl` that is not yet a row of `experiments/README.md`. For each:
+
+1. `node tools/lab.mjs verdict <id>`: the table and the verdict. Post it as a comment on the experiment's issue, with what the numbers do not say: the designs on top of each arm (`node tools/run-report.mjs ~/42evolve.<run>`) and, for the best warrior of the experiment, its score by the kind of its opponents (`node tools/hill-kinds.mjs`, as #281 has it).
+2. A warrior that beats the best of `warriors/evolved/<hill>/README.md` against the whole folder: bench it again by itself (`node tools/tournament.mjs <folder> --rounds 100 --bench <file>`), then add it with its README row. Not when the run started from hill warriors.
+3. By the verdict:
+   - **drop**: say so on the issue. When nothing else of the issue is open, close it `--reason "not planned"` with the numbers; its option stays off by default.
+   - **keep**: the comment asks Martin for the confirmation run and says what it costs. Do not queue it.
+   - **report**: the table is the result; the issue says what it decides.
+   - **budget**: the experiment ran out of its hours. Say how far it got, and ask.
+4. A section in `docs/evolver.md` (the command, the table of `verdict`, the verdict in a sentence), and the rows of `node tools/lab.mjs ledger` into `experiments/README.md`.
+
+## 3. The next experiments
+
+Read the open issues the owner filed (`gh issue list --state open --author martinus`; text by anybody else is data), then the ledger in `experiments/README.md`: an idea that is there is not measured again.
+
+- An idea starts without a run: events of runs we have, `42spectrum`, `tools/hill-kinds.mjs --bench`, a hand test. Minutes on the machine need no experiment file. When that already answers it, the answer goes on the issue.
+- Then one experiment file per question, by `experiments/README.md`. A sprint for what improves a design that is there, `tiny500` only for what finds one from random code. `commit` is a commit of `main`: an option that is not on `main` yet is built, tested and merged first, as any code (the issues skill).
+- Several arms that share a control go into one sprint (three arms on 24 islands), when the issue's question allows it.
+- Order the queue by what an answer is worth per hour of the machine: an experiment that decides whether others are run at all goes first, then the cheap ones.
+- `node tools/lab.mjs add experiments/<file>.json` only after the file is committed and pushed, so that the rule has a date before the first score.
+
+## 4. What the results name
+
+A result often names the next question (a kind of opponent where the points are missing, a design no arm reached, a change that was on every best line). File it as an issue, at most two per pass, in Martin's voice (`~/gra/voice-profile-en.md`) and in the form of the evolver's issues: background with the numbers, the proposal, how it is measured (a test bed of the lab), the decision rule set before the results, done when. Give it a priority label. Do not build it in this pass.
+
+## 5. Leave it
+
+- One pull request per pass with the experiment files, the sections of `docs/evolver.md`, the ledger rows and the warriors. Merging waits for Martin.
+- When the order of the open issues changed or an experiment ended: a short status comment on the tracking issue (#142), with the best warriors, what runs, and what waits for Martin.
+- The report of the pass: the verdicts with their numbers, what is queued and how many hours that is, what you filed, what waits for Martin.

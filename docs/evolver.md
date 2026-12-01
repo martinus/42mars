@@ -129,6 +129,60 @@ What took many commands per look, from the run folders alone (a run folder or a 
 
 It reads `events.jsonl` with `RunDigest` of `tools/progress.js`, one worker thread per island: only the event types it needs, an enter event only up to the warrior's code, and of the warriors only those that can be ancestors (those that stayed past their batch or had children). On 25th November 2026, with a load of 76 on the 32 threads (runs in the idle class and other agents): `~/42evolve.94-own16` (16 islands, 870 batches, 1.5 GB of events) in 10 s with at most 620 MB, 9.7 s of CPU time; `~/42evolve.tiny-own16` (16 islands, 6,560 batches, 9.7 GB) in 36 s with at most 1.1 GB, 41 s of CPU time, so about 3 s on an idle machine; one island of it alone (614 MB) 2.5 s of CPU time and 140 MB. Most of the memory is the 16 worker threads, each about 65 MB; `--jobs 4` keeps it near 300 MB. `--jobs` also sets the threads of `--bench`. `test/evolver-report.test.js` checks the table, the 3 best, the line and the new designs against the events read whole, on a run of 2 islands.
 
+## The lab: experiments that run by a rule (`tools/lab.mjs`, #283)
+
+1st December 2026. An experiment is a file, `experiments/<issue>-<name>.json`, with its question, its test bed, its arms and seeds. The rule that decides it comes with the test bed, so it is set before any result. `tools/lab.mjs` plays the runs one after the other, asks the rule at every score, stops a run that is settled and writes the verdict.
+
+```sh
+node tools/lab.mjs add experiments/283-screen.json    # into the queue of ~/42evolve.lab
+systemd-run --user --unit=lab -p KillMode=mixed -p TimeoutStopSec=1h node tools/lab.mjs run    # the queue, one run at a time
+node tools/lab.mjs status                             # the queue, what runs, the hours used
+node tools/lab.mjs verdict 283-screen                 # the table and the verdict, as Markdown; also of a file, and of runs we have ("reuse")
+node tools/lab.mjs ledger                             # the finished experiments as rows for experiments/README.md
+```
+
+**Why.** What the test beds used until now could show, recomputed from the run folders (`tools/run-report.mjs <run> --json --at …`, the islands' scores against the whole folder, by a script over that JSON):
+
+| test bed | cost on 32 threads | what it shows |
+|---|---|---|
+| the tiny gate: 48 islands per arm, batch 100, a rule of 1 point (#248, #251, #201, #172) | 1.5 h per arm | The 288 islands of the six arms have a standard deviation of 12.3 points, so the difference of two arms has a standard error of 2.6 (1.65 to 2.51 measured, with the islands paired by seed) and the gate shows about 7 points. The five arms ended between −1.7 and +1.4 from the control: their means have a standard deviation of 1.1, less than the 1.8 that 48 islands of one setting give. And batch 100 does not say where a run ends: over 8 tiny runs (`tiny-own16`, `tiny-groups4`, 3 seeds each, `tiny-groups2`, `tiny-learn16`) the mean of the islands at batch 100 and at batch 2,000 correlate at −0.09. `--changes-learn` passed the gate and lost the long run. |
+| a tiny run to batch 2,000 | 3.1 h | The same 8 runs are in the same order at batch 500, after 1.0 h: r = 0.95 (0.64 at batch 250). `tiny-groups4` on seeds 217 and 233 and `tiny-learn16` were behind their controls there already, by 8.8 and 10.2 and by 6.5 points. |
+| '94 from random code, 1,000 batches (#196) | 16 h per seed | 7.1 between seeds: 4 seeds per arm, 2.7 days, show about 10 points. The islands of a run exchange migrants and are one try. Early scores say nothing: seed 301 was at 105.9 until batch 300 and ended at 131.1. |
+| '94 from Origami, 16 islands, `--migrate 0` (`origami275-k0`, #275) | 3.7 h to batch 50, 15.2 h to batch 200 | The islands are 16 tries with a standard deviation of 4.1 (3.7 inside a variant). The mean of their best was 142.0 at batch 100 and 142.4 at batch 200 (r = 0.98 between the two). The best holdout so far, the mean over the islands: 156.2 at batch 10, 161.3 at batch 50, 162.2 at batch 100, 162.7 at batch 200. |
+
+Nothing in selection, panels or tuning moved a score beyond that noise (#183, #185, #247, #248, #249, #251, #252). The start did: from Origami a run reaches 148 to 152 in 100 batches, from random code 127 in 1,000.
+
+**The test beds from now on**, the cheapest first:
+
+1. **No run**: the events of runs we have, `42spectrum`, `tools/hill-kinds.mjs --bench`, a hand test (#223, #246 and #250 ended there).
+2. **A sprint** (`"bed": "sprint"`), about 4 hours: '94, `--start` from a warrior, 16 islands with a panel of their own, `--migrate 0`, `--select-after 25 --batches 51`, the weights of the baseline. The arms are the island variants of one run: island i has arm (i − 1) mod arms, the first arm is the control, so with two arms 8 islands play against 8 at the same time, on the same machine. An arm may have a start of its own. With 3.7 points per island the difference has a standard error of about 1.9: one sprint shows about 5 points, two about 4.
+3. **Tiny to batch 500** (`"bed": "tiny500"`), about an hour a run: the command of `tiny-own16`, the arms as runs, every arm with every seed (201, 217, 233: the controls exist, `"reuse"` names them). Only for an idea about finding a design from random code, which a sprint cannot test. A run is one try there, the mean of its islands, compared with the control of its seed.
+4. **A confirmation**: a longer run or the baseline's seeds. Only for an arm that won 2 or 3, and only when Martin says so.
+
+The gate at batch 100 and '94 arms from random code are not used as tests of an option any more.
+
+**The rule of a sprint.** z is the arm's mean minus the control's at batch 50, in standard errors of that difference:
+- z ≤ 0 after the first sprint: the arm is dropped, and stays dropped.
+- Otherwise the next seed is played. All sprints together (the mean of the differences) at z ≥ 2: keep, which means a confirmation is worth asking for. Below: drop.
+- A sprint stops at batch 25 when every arm is at z ≤ −2 there.
+- For tiny500: keep at z ≥ 2 over the differences of the seeds, and only when the arm is ahead on every seed.
+- An experiment takes at most 8 hours of the machine. More needs `"approved": "<who, when>"` in its file; one that runs out of its hours ends with the verdict `budget`.
+
+What a sprint cannot say: whether an option helps a run to find a design. It measures how far a run gets from a design that is there.
+
+**The file.** `issue`, `name` (the runs are `42evolve.<issue>-<name>-<seed>`, with the arm's name before the seed when the arms are runs), `question`, `bed`, `commit` (the commit of `main` whose `42evolve` plays it, built once into the lab folder from `git archive`), `arms` (each `name`, `options`, for a sprint also `start`; the control first), `seeds`, and where needed `start` (a warrior, a folder, or a folder of `island-NN` folders, of which the nth island of an arm takes the nth), `islands`, `checkpoints`, `rule` (`"none"` for a table without a verdict, or other numbers for `drop`, `keep`, `stop`), `budgetHours`, `reuse` (a run of the plan that exists under another name: it is read, never started). `experiments/README.md` has an example and the ledger.
+
+**The queue.** `lab.mjs run` plays the first experiment of `queue.txt` that has no verdict, in the idle class. At a score it logs the mean, asks the rule and sends a settled run SIGTERM, which 42evolve takes after its batch. On SIGTERM itself it stops its run the same way and exits; started again it continues that run (`--batches` with what is left), and the run is the one that never stopped. A run that fails, or a folder with the name of its run that it did not make, stops the queue with a `FAILED` line in `lab.log`. A line `STOP` in `queue.txt` ends it. A finished experiment is one line in `ledger.jsonl`, and `"onDone"` of `config.json` is a command started then.
+
+**Read afterwards: the two default island variants from Origami.** `origami275-k0` ran with the two variants a run of islands has by default, so its 8 odd islands were plain and its 8 even ones had `--screen-members 80 --screen-rounds 8` (`node tools/lab.mjs verdict experiments/275-k0-screen.json`):
+
+| batch | plain: mean / best | `--screen-members 80 --screen-rounds 8`: mean / best | difference | std. error | z |
+|---|---|---|---|---|---|
+| 100 | 144.1 / 147.6 | 140.0 / 146.3 | −4.1 | 1.83 | −2.22 |
+| 200 | 144.3 / 148.3 | 140.4 / 147.8 | −3.9 | 1.94 | −2.00 |
+
+Nobody planned this comparison, so it is a hypothesis: from a paper that is there, the screen against all 80 members costs about 4 points. The sprint `sprint-screen-502` (`experiments/283-screen.json`, the same command with seed 502, to batch 50) tests it.
+
 ## E5, eighth comparison: diversity measured against the panel
 
 15th November 2026, one run on 32 threads at nice 10, an hour: a list of 80, a panel of 20 warriors picked as before (the 10 of the sixth comparison plus `omms.red`, `harbinger.red`, `hfb.red`, `unpit.red`, `mandragora.red`, `forty.red`, `gigolo.red`, `perseus.red`, `outcast.red`, `geist.red`: papers, a stone with imps, a vampire, scanners), `--screen-members 10 --diversity panel --panel-rounds 500 --fill`, `--stage` at its default. The push-off's average is over everyone, its SD-score over the 20 panel columns only, each of 500 rounds.

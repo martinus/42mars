@@ -1,0 +1,16 @@
+{
+  "issue": 275,
+  "name": "k0-screen",
+  "question": "The two island variants of origami275-k0, read afterwards: plain islands against those with --screen-members 80 --screen-rounds 8.",
+  "bed": "sprint",
+  "commit": "377f158",
+  "start": "warriors/origami.red",
+  "arms": [
+    { "name": "plain", "options": "" },
+    { "name": "screen80", "options": "--screen-members 80 --screen-rounds 8" }
+  ],
+  "seeds": [501],
+  "checkpoints": [100, 200],
+  "rule": "none",
+  "reuse": { "275-k0-screen-501": "origami275-k0" }
+}
