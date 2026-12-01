@@ -1,0 +1,12 @@
+{
+  "issue": 275,
+  "name": "damaged",
+  "question": "From Origami, do islands that start from a copy broken by two changes (origami275/k2) end higher than islands that start from Origami itself? In #275 the two best warriors came from k = 2 (152.3 and 150.2, against 148.3 from the intact start), while the mean of its islands was 20 points lower. The best island counts next to the mean.",
+  "bed": "sprint",
+  "commit": "8b4b747",
+  "arms": [
+    { "name": "origami", "options": "", "start": "warriors/origami.red" },
+    { "name": "k2", "options": "", "start": "/home/martinus/42evolve.queue1128/origami275/k2" }
+  ],
+  "seeds": [511, 512]
+}
