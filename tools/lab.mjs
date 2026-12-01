@@ -11,6 +11,7 @@
 //   node tools/lab.mjs verdict <experiment.json or its id> [--json]
 //   node tools/lab.mjs status
 //   node tools/lab.mjs ledger                        the finished experiments as rows of a Markdown table
+//   node tools/lab.mjs pass [--now]                  one pass of the agent on the events that wait (--now: also without)
 //
 // The lab folder is $LAB (~/42evolve.lab): queue.txt (one id per line, in
 // order; a line that starts with # is skipped, a line STOP ends the queue),
@@ -18,20 +19,38 @@
 // after that), state/<id>.json (its runs with their hours, and the verdict),
 // lab.log, ledger.jsonl (one line per finished experiment), bin/ and src/
 // (42evolve of a commit, built once from `git archive`), start/ (the start
-// folders of sprints), and config.json for { "poll": 30 (seconds between
-// looks at a run), "idle": true (chrt -i 0 nice -n 19), "threads": N,
-// "onDone": "<command>" (started when an experiment has its verdict, with
-// LAB_EXPERIMENT its id) }. The run folders are $LAB_RUNS/42evolve.<name>
-// (the home folder), their output <folder>.log.
+// folders of sprints), and config.json:
+//   poll     30: the seconds between looks at a run
+//   idle     true: the runs in the idle class (chrt -i 0 nice -n 19)
+//   threads  null: --threads of the runs
+//   pass     null: a shell command that starts `lab.mjs pass` and returns,
+//            e.g. as a systemd unit of its own
+//   agent    null: the shell command of a pass (the agent, e.g. a headless
+//            `claude -p "/lab $LAB_EVENTS"`), with LAB_EVENTS the events
+//   watch    null: a shell command whose output is new work when it
+//            changes (the open issues); watchEvery 300 seconds
+// The run folders are $LAB_RUNS/42evolve.<name> (the home folder), their
+// output <folder>.log.
 //
-// run is meant as a user service that survives the session:
-//   systemd-run --user --unit=lab -p KillMode=mixed -p TimeoutStopSec=1h node tools/lab.mjs run
+// run is meant as a user service that survives the session, started from a
+// worktree of its own (docs/evolver.md, "The lab"):
+//   systemd-run --user --unit=lab -p KillMode=mixed -p TimeoutStopSec=1h -p RestartForceExitStatus=3 node tools/lab.mjs run
 // It plays one run at a time. At every score of a run it asks the rule
 // (lab.js, shouldStop) and ends a settled run with SIGTERM, which 42evolve
 // takes after the current batch. On SIGTERM itself it does the same and
 // exits; started again it continues that run. A run that fails, or a folder
 // it did not make, stops the queue with a line in lab.log. It never touches
 // a run that is not in its queue: a run named in "reuse" is only read.
+// Between runs it exits with 3 when lab.mjs or lab.js changed on disk, so
+// that systemd starts the new code (RestartForceExitStatus=3).
+//
+// When there is something to do it starts a pass: the events wait in
+// pending.txt, one line each, and `pass` takes them all at once (pass.pid:
+// one pass at a time). The events: `verdict <id> <verdict>` (an experiment
+// has its verdict), `low <id>` (a run of the last experiment of the queue
+// starts: time to write the next ones while it plays), `idle` (nothing left
+// to play; once until the queue changes), `failed <text>` (the queue
+// stopped), `watch` (the output of "watch" changed since the last pass).
 
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -43,10 +62,10 @@ import { idOf, judge, ledgerLine, ledgerRows, readExperiment, readScores, runsOf
 const root = fileURLToPath(new URL('..', import.meta.url));
 const LAB = process.env.LAB ?? join(homedir(), '42evolve.lab');
 const RUNS = process.env.LAB_RUNS ?? homedir();
-const USAGE = 'usage: node tools/lab.mjs add <experiment.json> [...] | run [--once] | verdict <experiment.json or id> [--json] | status | ledger';
+const USAGE = 'usage: node tools/lab.mjs add <experiment.json> [...] | run [--once] | verdict <experiment.json or id> [--json] | status | ledger | pass [--now]';
 
 const runDir = (name) => join(RUNS, `42evolve.${name}`);
-const config = () => ({ poll: 30, idle: true, threads: null, onDone: null, ...(existsSync(join(LAB, 'config.json')) ? JSON.parse(readFileSync(join(LAB, 'config.json'), 'utf8')) : {}) });
+const config = () => ({ poll: 30, idle: true, threads: null, pass: null, agent: null, watch: null, watchEvery: 300, ...(existsSync(join(LAB, 'config.json')) ? JSON.parse(readFileSync(join(LAB, 'config.json'), 'utf8')) : {}) });
 // the time as the machine's clock has it, with its offset: 2026-12-01T21:31:48+01:00
 function stamp(d = new Date()) {
   const off = -d.getTimezoneOffset(), two = (n) => String(n).padStart(2, '0');
@@ -123,6 +142,9 @@ function verdict(args) {
 }
 
 function status() {
+  const pending = join(LAB, 'pending.txt'), events = existsSync(pending) ? readFileSync(pending, 'utf8').split('\n').filter(Boolean).length : 0;
+  const passing = holder('pass.pid');
+  if (passing || events) console.log(`${passing ? `a pass runs (process ${passing})` : 'no pass runs'}, ${events} event${events === 1 ? '' : 's'} waiting`);
   const ids = queue();
   if (!ids.length) console.log(`the queue of ${LAB} is empty`);
   for (const id of ids) {
@@ -254,6 +276,12 @@ async function play(exp, state, run) {
   const out = openSync(`${dir}.log`, 'a');
   const command = cfg.idle ? ['chrt', '-i', '0', 'nice', '-n', '19', bin, ...args] : [bin, ...args];
   log(`${run.name} starts (${id}, ${bin.split('/').at(-1)})`);
+  // the last experiment of the queue: the next ones can be written while it plays
+  if (!state.low && !queue().some((q) => q !== id && q !== 'STOP' && !readState(q).final)) {
+    state.low = true;
+    writeState(id, state);
+    event(`low ${id}`);
+  }
   child = spawn(command[0], command.slice(1), { cwd, stdio: ['ignore', out, out] });
   const exit = new Promise((resolve) => {
     child.on('exit', (code, signal) => resolve(code ?? signal));
@@ -284,6 +312,7 @@ async function play(exp, state, run) {
       child.kill('SIGTERM');
     }
     writeState(id, state);
+    tick();
   }
   closeSync(out);
   child = null;
@@ -295,7 +324,7 @@ async function play(exp, state, run) {
   writeState(id, state);
 }
 
-// An experiment has its verdict: into its state, the ledger and the log, then the hook.
+// An experiment has its verdict: into its state, the ledger, the log and the events.
 function finish(exp, state, v) {
   const id = idOf(exp), date = stamp();
   const verdict = v.verdict ?? 'budget';
@@ -303,8 +332,7 @@ function finish(exp, state, v) {
   writeState(id, state);
   appendFileSync(join(LAB, 'ledger.jsonl'), `${JSON.stringify(ledgerLine(exp, { ...v, verdict }, hoursOf(state), date.slice(0, 10)))}\n`);
   log(`${id}: ${verdict} after ${hoursOf(state).toFixed(1)} h`);
-  const hook = config().onDone;
-  if (hook) spawn('sh', ['-c', hook], { env: { ...process.env, LAB_EXPERIMENT: id }, stdio: 'ignore', detached: true }).unref();
+  event(`verdict ${id} ${verdict}`);
 }
 
 // The next thing to do: { stop } at a STOP line, { exp, state, run } for a run to play, null when nothing is.
@@ -335,27 +363,107 @@ function next() {
   return null;
 }
 
-// One queue per lab folder: two would play two runs at a time, and both the same one. run.pid has the process;
-// one that is gone (a reboot) is no lock.
-function lock() {
-  const file = join(LAB, 'run.pid');
-  mkdirSync(LAB, { recursive: true });
-  if (existsSync(file)) {
-    const pid = Number(readFileSync(file, 'utf8'));
-    let alive = false;
-    try {
-      alive = pid > 0 && (process.kill(pid, 0), true);
-    } catch (e) {
-      alive = e.code === 'EPERM';
-    }
-    if (alive) fail(`the queue of ${LAB} runs already (process ${pid})`);
+// The process of a lock file (run.pid, pass.pid) when it still runs, else 0: one that is gone (a reboot) is no lock.
+function holder(name) {
+  const file = join(LAB, name);
+  if (!existsSync(file)) return 0;
+  const pid = Number(readFileSync(file, 'utf8'));
+  try {
+    return pid > 0 && (process.kill(pid, 0), true) ? pid : 0;
+  } catch (e) {
+    return e.code === 'EPERM' ? pid : 0;
   }
-  writeFileSync(file, `${process.pid}\n`);
-  process.on('exit', () => rmSync(file, { force: true }));
+}
+// Takes a lock file for this process, or ends with the message: one queue per lab folder (two would play two runs at
+// a time, and both the same one), one pass at a time.
+function lock(name, what) {
+  mkdirSync(LAB, { recursive: true });
+  const pid = holder(name);
+  if (pid) fail(`${what} of ${LAB} runs already (process ${pid})`);
+  writeFileSync(join(LAB, name), `${process.pid}\n`);
+  process.on('exit', () => rmSync(join(LAB, name), { force: true }));
+}
+
+// ------------------------------------------------------------ events and passes
+
+// An event for the next pass: a line in pending.txt.
+function event(text) {
+  appendFileSync(join(LAB, 'pending.txt'), `${stamp()} ${text}\n`);
+  log(`event: ${text}`);
+}
+
+// The output of the "watch" command, or null when there is none or it failed.
+function watchOutput(cfg) {
+  if (!cfg.watch) return null;
+  const r = spawnSync('sh', ['-c', cfg.watch], { encoding: 'utf8', timeout: 60000 });
+  return r.status === 0 ? r.stdout : null;
+}
+
+let lastWatch = 0, passStarted = 0;
+// What the queue does besides its runs, at every look: the watch, and a pass when events wait and none runs.
+function tick() {
+  const cfg = config();
+  if (cfg.watch && Date.now() - lastWatch >= cfg.watchEvery * 1000 && !holder('pass.pid')) {
+    lastWatch = Date.now();
+    const now = watchOutput(cfg), file = join(LAB, 'watch.txt');
+    // the first look sets the baseline; a pass sets it again when it ends, so that what it did itself is no event
+    if (now !== null && !existsSync(file)) writeFileSync(file, now);
+    else if (now !== null && readFileSync(file, 'utf8') !== now) {
+      writeFileSync(file, now);
+      event('watch');
+    }
+  }
+  const pending = join(LAB, 'pending.txt');
+  // a pass started a moment ago may not have taken the events yet
+  if (cfg.pass && existsSync(pending) && readFileSync(pending, 'utf8').trim() && !holder('pass.pid') && Date.now() - passStarted > 120000) {
+    passStarted = Date.now();
+    log('a pass starts');
+    // it returns at once (a systemd unit of its own): so it also starts when the queue ends right after
+    const r = spawnSync('sh', ['-c', cfg.pass], { stdio: 'ignore', timeout: 60000, env: { ...process.env, LAB } });
+    if (r.status !== 0) log(`the pass did not start: exit ${r.status ?? r.signal ?? r.error?.message}`);
+  }
+}
+
+// One pass: the events that wait, the agent on them, then the watch's baseline.
+function pass(args) {
+  const now = args.includes('--now');
+  if (args.some((a) => a !== '--now')) fail(USAGE);
+  const cfg = config();
+  if (!cfg.agent) fail(`no "agent" in ${join(LAB, 'config.json')}: the command of a pass`);
+  lock('pass.pid', 'a pass');
+  const pending = join(LAB, 'pending.txt');
+  const lines = existsSync(pending) ? readFileSync(pending, 'utf8').split('\n').filter((l) => l.trim()) : [];
+  rmSync(pending, { force: true });
+  if (!lines.length && !now) {
+    console.log('no events: nothing to do');
+    return;
+  }
+  // the events without their times, the same one once: "verdict 283-screen keep; low 172-target"
+  const events = [...new Set(lines.map((l) => l.split(' ').slice(1).join(' ')))].join('; ') || 'none';
+  mkdirSync(join(LAB, 'passes'), { recursive: true });
+  const out = join(LAB, 'passes', `${stamp().replace(/:/g, '')}.log`);
+  log(`pass on: ${events} (${out})`);
+  const fd = openSync(out, 'a');
+  const r = spawnSync('sh', ['-c', cfg.agent], { stdio: ['ignore', fd, fd], env: { ...process.env, LAB, LAB_EVENTS: events } });
+  closeSync(fd);
+  log(`pass ended, exit ${r.status ?? r.signal}`);
+  const w = watchOutput(cfg);
+  if (w !== null) writeFileSync(join(LAB, 'watch.txt'), w);
+  if (r.status !== 0) process.exitCode = 1;
+}
+
+// The hash of the queue's own code: between runs the queue ends with 3 when it changed (LAB_CODE: other files, for the test).
+const CODE = (process.env.LAB_CODE ?? [fileURLToPath(import.meta.url), join(root, 'tools', 'lab.js')].join(',')).split(',');
+const codeOf = () => CODE.map((f) => (existsSync(f) ? readFileSync(f, 'utf8') : '')).join('\0');
+
+// What the queue waits for when it has nothing to play: the same text once is one idle event.
+function idleText() {
+  return queue().map((id) => (id === 'STOP' ? id : `${id} ${readState(id).final?.verdict ?? 'open'}`)).join(',');
 }
 
 async function runQueue(once) {
-  lock();
+  lock('run.pid', 'the queue');
+  const code = codeOf();
   for (const s of ['SIGTERM', 'SIGINT']) {
     process.on(s, () => {
       stopping = true;
@@ -366,12 +474,22 @@ async function runQueue(once) {
   while (!stopping) {
     let item;
     try {
+      if (codeOf() !== code) {
+        log('the code of the lab changed: it starts again (exit 3)');
+        process.exit(3);
+      }
       item = next();
       if (item?.stop) {
         log('STOP: the queue ends');
         return;
       }
       if (!item) {
+        const idle = idleText(), file = join(LAB, 'idle.txt');
+        if (!existsSync(file) || readFileSync(file, 'utf8') !== idle) {
+          writeFileSync(file, idle);
+          event('idle');
+        }
+        tick();
         if (once) break;
         await sleep(config().poll * 1000);
         continue;
@@ -379,6 +497,9 @@ async function runQueue(once) {
       await play(item.exp, item.state, item.run);
     } catch (e) {
       log(`FAILED: ${e.message}: the queue stops`);
+      event(`failed ${e.message.replace(/\s+/g, ' ')}`);
+      passStarted = 0;
+      tick();
       console.error(e.message);
       process.exit(1);
     }
@@ -392,4 +513,5 @@ else if (command === 'verdict') verdict(rest);
 else if (command === 'status' && !rest.length) status();
 else if (command === 'ledger' && !rest.length) ledger();
 else if (command === 'run' && rest.every((a) => a === '--once')) await runQueue(rest.includes('--once'));
+else if (command === 'pass') pass(rest);
 else fail(USAGE);

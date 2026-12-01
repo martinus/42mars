@@ -172,7 +172,19 @@ What a sprint cannot say: whether an option helps a run to find a design. It mea
 
 **The file.** `issue`, `name` (the runs are `42evolve.<issue>-<name>-<seed>`, with the arm's name before the seed when the arms are runs), `question`, `bed`, `commit` (the commit of `main` whose `42evolve` plays it, built once into the lab folder from `git archive`), `arms` (each `name`, `options`, for a sprint also `start`; the control first), `seeds`, and where needed `start` (a warrior, a folder, or a folder of `island-NN` folders, of which the nth island of an arm takes the nth), `islands`, `checkpoints`, `rule` (`"none"` for a table without a verdict, or other numbers for `drop`, `keep`, `stop`), `budgetHours`, `reuse` (a run of the plan that exists under another name: it is read, never started). `experiments/README.md` has an example and the ledger.
 
-**The queue.** `lab.mjs run` plays the first experiment of `queue.txt` that has no verdict, in the idle class. At a score it logs the mean, asks the rule and sends a settled run SIGTERM, which 42evolve takes after its batch. On SIGTERM itself it stops its run the same way and exits; started again it continues that run (`--batches` with what is left), and the run is the one that never stopped. A run that fails, or a folder with the name of its run that it did not make, stops the queue with a `FAILED` line in `lab.log`. A line `STOP` in `queue.txt` ends it. A finished experiment is one line in `ledger.jsonl`, and `"onDone"` of `config.json` is a command started then.
+**The queue.** `lab.mjs run` plays the first experiment of `queue.txt` that has no verdict, in the idle class. At a score it logs the mean, asks the rule and sends a settled run SIGTERM, which 42evolve takes after its batch. On SIGTERM itself it stops its run the same way and exits; started again it continues that run (`--batches` with what is left), and the run is the one that never stopped. A run that fails, or a folder with the name of its run that it did not make, stops the queue with a `FAILED` line in `lab.log`. A line `STOP` in `queue.txt` ends it. A finished experiment is one line in `ledger.jsonl`. Between two runs the queue ends with exit 3 when `tools/lab.mjs` or `tools/lab.js` changed on disk, and systemd starts the new code (`RestartForceExitStatus=3`): the service runs from a worktree of its own at `origin/main`, `~/42evolve.lab/repo`, which a pass moves when it merged a change of the lab.
+
+**Passes started by the queue.** Martin wants no machine time lost between experiments (1st December 2026), so the queue starts a `/lab` pass by itself when there is something to do. The events wait in `pending.txt`; a pass takes all of them at once, and only one pass runs at a time (`pass.pid`):
+
+| event | when |
+|---|---|
+| `verdict <id> <verdict>` | an experiment has its verdict |
+| `low <id>` | a run of the last experiment of the queue starts: the pass writes the next ones while it plays |
+| `idle` | nothing left to play, once until the queue changes |
+| `failed <text>` | the queue stopped on an error |
+| `watch` | the output of the `watch` command changed since the last pass: the numbers of the open issues by Martin, every 5 minutes |
+
+`config.json` in `~/42evolve.lab` says how: `pass` starts `node tools/lab.mjs pass` as a systemd unit of its own and returns, `agent` is the command of the pass (it moves the worktree `~/42evolve.lab/pass` to `origin/main` and starts a headless `claude -p "/lab $LAB_EVENTS"`), `watch` lists the open issues. The output of each pass is in `~/42evolve.lab/passes/`. `node tools/lab.mjs pass --now` starts one by hand.
 
 **Read afterwards: the two default island variants from Origami.** `origami275-k0` ran with the two variants a run of islands has by default, so its 8 odd islands were plain and its 8 even ones had `--screen-members 80 --screen-rounds 8` (`node tools/lab.mjs verdict experiments/275-k0-screen.json`):
 

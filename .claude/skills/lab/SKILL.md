@@ -1,7 +1,7 @@
 ---
 name: lab
-description: One pass of the evolver's lab. Reads what the queue of experiments finished, posts each verdict on its issue, lets the rule decide what follows, writes the next experiments and queues them, and files what the results name as issues. Run only when Martin types /lab, says "do a lab pass", or a schedule he set up starts it.
-argument-hint: "[optional: an issue number or an experiment id to look at first]"
+description: One pass of the evolver's lab. Reads what the queue of experiments finished, posts each verdict on its issue, lets the rule decide what follows, writes the next experiments and queues them, and files what the results name as issues. Run when Martin types /lab, or when the lab's queue starts a pass by itself (tools/lab.mjs pass, with the events as arguments).
+argument-hint: "[the events of the queue, e.g. 'verdict 283-screen drop; idle', or an issue number or an experiment id to look at first]"
 disable-model-invocation: true
 ---
 
@@ -9,7 +9,21 @@ disable-model-invocation: true
 
 The lab is `tools/lab.mjs` with the files in `experiments/`; `docs/evolver.md`, "The lab", has the test beds, their noise and their rules, `.claude/rules/evolver.md` the rules for runs. A pass moves every experiment one step and ends. It does not wait for a run.
 
-**What a pass may do without asking** (Martin, 1st December 2026): queue experiments of up to 8 hours of the machine each; the queue plays one run at a time, so a day has at most 24 hours of runs. **What it asks for:** more than 8 hours for one idea (`"approved"` in the file is Martin's word, never yours), a confirmation run (test bed 4), merging a pull request, removing an option.
+**What a pass may do without asking** (Martin, 1st December 2026): queue experiments of up to 8 hours of the machine each (the queue plays one run at a time, so a day has at most 24 hours of runs); build an option an experiment needs; **merge its own pull requests** with a rebase merge once CI is green (the steps of `.claude/skills/issues/pull-request-loop.md`; a change under `lib/` still needs `engine-check`). **What it asks for:** more than 8 hours for one idea (`"approved"` in the file is Martin's word, never yours), a confirmation run (test bed 4), removing an option, anything on a pull request or issue that is not its own.
+
+## Started by the queue
+
+The queue starts a pass by itself when there is something to do (`tools/lab.mjs pass`, a headless session in the worktree `~/42evolve.lab/pass`, its output in `~/42evolve.lab/passes/`). The arguments are the events, separated by `;`:
+
+| event | what happened | what the pass does first |
+|---|---|---|
+| `verdict <id> <verdict>` | an experiment has its verdict | step 2 for it |
+| `low <id>` | a run of the last experiment of the queue started | step 3: the next experiments, so that the queue does not run dry |
+| `idle` | nothing left to play (or only runs of somebody else to wait for) | step 3 |
+| `failed <text>` | the queue stopped | step 1: the cause, then start it again |
+| `watch` | the open issues changed since the last pass | step 3 for the new ones |
+
+Nobody reads this session while it runs: never ask in the chat. What needs Martin goes as a comment on its issue and into the status on #142, and the pass goes on with the rest. Work in `~/42evolve.lab/pass`, never in another worktree: `git fetch origin main && git switch -c lab-<date>-<topic> origin/main` there, and back to `git switch --detach origin/main` at the end. A pass that merged a change of `tools/lab.mjs` or `tools/lab.js` moves the queue's worktree to it (`git -C ~/42evolve.lab/repo fetch -q origin main && git -C ~/42evolve.lab/repo checkout -q --detach origin/main`); the queue starts its new code between two runs by itself. With nothing to do (no verdict, nothing to queue that the rules allow), say so in one line and end: the next event starts the next pass.
 
 Never start, stop or continue a run by hand, in the queue or outside it. Never change an experiment that has runs: a changed question is a new name.
 
@@ -46,7 +60,7 @@ Read the open issues the owner filed (`gh issue list --state open --author marti
 - Then one experiment file per question, by `experiments/README.md`. A sprint for what improves a design that is there, `tiny500` only for what finds one from random code. `commit` is a commit of `main`: an option that is not on `main` yet is built, tested and merged first, as any code (the issues skill).
 - Several arms that share a control go into one sprint (three arms on 24 islands), when the issue's question allows it.
 - Order the queue by what an answer is worth per hour of the machine: an experiment that decides whether others are run at all goes first, then the cheap ones.
-- `node tools/lab.mjs add experiments/<file>.json` only after the file is committed and pushed, so that the rule has a date before the first score.
+- `node tools/lab.mjs add experiments/<file>.json` only after the file is merged into `main`, so that the rule has a date before the first score; `commit` is that merge or an earlier commit of `main`.
 
 ## 4. What the results name
 
@@ -54,6 +68,6 @@ A result often names the next question (a kind of opponent where the points are 
 
 ## 5. Leave it
 
-- One pull request per pass with the experiment files, the sections of `docs/evolver.md`, the ledger rows and the warriors. Merging waits for Martin.
+- One pull request per pass with the experiment files, the sections of `docs/evolver.md`, the ledger rows and the warriors, merged on green.
 - When the order of the open issues changed or an experiment ended: a short status comment on the tracking issue (#142), with the best warriors, what runs, and what waits for Martin.
 - The report of the pass: the verdicts with their numbers, what is queued and how many hours that is, what you filed, what waits for Martin.

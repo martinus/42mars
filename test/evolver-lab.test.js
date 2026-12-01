@@ -12,7 +12,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BEDS, CHANGES, checkExperiment, compare, judge, ledgerRows, paired, pool, readScores, runsOf, sd, shouldStop, splitOptions, startPlan, verdictText } from '../tools/lab.js';
 import { setup, cleanup, root, tmp, skip, TINY, evolve, events, stable, without, run as evolveRun } from './evolver-common.js';
@@ -257,7 +257,8 @@ const base = () => [...without(TINY, '--seed'), '--list', '16', '--survivors', '
 const experimentOf = (more) => ({ issue: 283, name: 'x', question: 'a test', bed: 'sprint', binary: evolve, base: base(), checkpoints: [2, 4], seeds: [5, 6], arms: [{ name: 'plain', options: '' }, { name: 'ties', options: '--tie-points 0' }], ...more });
 
 test('lab run: a sprint of two arms and two seeds, the start of each island, the verdict, the ledger', { skip }, () => {
-  const l = labOf('sprint');
+  // the pass is a line in a file here: it is started, and takes no events
+  const l = labOf('sprint', { pass: `echo started >> ${join(tmp, 'sprint', 'passes.txt')}` });
   // the arm's start is a folder of islands: its first island takes the first, its second the second
   const start = join(tmp, 'sprint', 'start');
   for (const [d, f] of [['island-01', 'dwarf.red'], ['island-02', 'second.red']]) {
@@ -308,6 +309,12 @@ test('lab run: a sprint of two arms and two seeds, the start of each island, the
   // a second start finds nothing to play and writes nothing
   const again = l.call('run', '--once');
   assert.equal(again.status, 0, again.stderr);
+  // the events: the run of the last experiment started, its verdict, nothing left to play; one pass was started for
+  // them (the next one waits 2 minutes for it to take them), the second start added nothing
+  const pending = readFileSync(join(l.lab, 'pending.txt'), 'utf8').trim().split('\n').map((x) => x.split(' ').slice(1).join(' '));
+  assert.deepEqual(pending, ['low 283-x', `verdict 283-x ${v.verdict}`, 'idle']);
+  assert.equal(readFileSync(join(tmp, 'sprint', 'passes.txt'), 'utf8'), 'started\nstarted\n', 'one pass per start of the queue');
+  assert.match(l.call('status').stdout, /^no pass runs, 3 events waiting\n/);
   assert.equal(readFileSync(join(l.lab, 'ledger.jsonl'), 'utf8').trim().split('\n').length, 1);
   assert.equal(l.log().split('\n').filter((x) => / starts \(283-x/.test(x)).length, 2);
   // an experiment that has runs is not replaced
@@ -388,6 +395,7 @@ test('lab: what the queue refuses: more hours than 8 without an OK, a folder it 
   assert.equal(r.status, 1);
   assert.match(l.log(), /FAILED: .*42evolve\.283-x-5 exists and is not a run of the lab.*: the queue stops\n/);
   assert.ok(existsSync(l.dir('283-x-5')) && !existsSync(join(l.lab, 'state', '283-x.json')));
+  assert.match(readFileSync(join(l.lab, 'pending.txt'), 'utf8'), /^\S+ failed .*42evolve\.283-x-5 exists and is not a run of the lab.*\n$/);
   // a queue that runs already (here: this process) is not started a second time; one that is gone is no lock
   writeFileSync(join(l.lab, 'run.pid'), `${process.pid}\n`);
   const twice = l.call('run', '--once');
@@ -403,7 +411,7 @@ test('lab: what the queue refuses: more hours than 8 without an OK, a folder it 
   assert.ok(!existsSync(join(l.lab, 'run.pid')), 'the lock is gone with the queue');
   // the log has the machine's time with its offset
   assert.match(l.log(), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d the lab starts\n/);
-  assert.match(l.call('status').stdout, /^STOP\n283-x /);
+  assert.match(l.call('status').stdout, /^no pass runs, 1 event waiting\nSTOP\n283-x /);
 });
 
 test('lab run: an experiment past its hours ends with the verdict budget', { skip }, () => {
@@ -418,4 +426,78 @@ test('lab run: an experiment past its hours ends with the verdict budget', { ski
   assert.ok(state.runs['283-x-5'].ended && !existsSync(l.dir('283-x-6')), 'the first run ended, the second was not started');
   assert.match(l.log(), /283-x-5 stops: 283-x is past its 0\.000001 hours\n/);
   assert.equal(JSON.parse(readFileSync(join(l.lab, 'ledger.jsonl'), 'utf8')).verdict, 'budget');
+});
+
+test('lab pass: the agent on the events that wait, each once, one pass at a time, then the baseline of the watch', () => {
+  const out = join(tmp, 'pass', 'agent.txt'), seen = join(tmp, 'pass', 'issues.txt');
+  const l = labOf('pass', { agent: `printf '%s' "$LAB_EVENTS" > ${out}`, watch: `cat ${seen}` });
+  writeFileSync(seen, '281\n283\n');
+  writeFileSync(join(l.lab, 'pending.txt'), '2026-12-01T10:00:00+01:00 verdict 283-a keep\n2026-12-01T10:00:01+01:00 low 283-b\n2026-12-01T10:00:02+01:00 verdict 283-a keep\n');
+  let r = l.call('pass');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(out, 'utf8'), 'verdict 283-a keep; low 283-b');
+  assert.ok(!existsSync(join(l.lab, 'pending.txt')) && !existsSync(join(l.lab, 'pass.pid')));
+  assert.equal(readFileSync(join(l.lab, 'watch.txt'), 'utf8'), '281\n283\n');
+  assert.match(l.log(), /pass on: verdict 283-a keep; low 283-b \(.*passes\/[0-9T+-]+\.log\)\n.* pass ended, exit 0\n$/);
+  // nothing waits: no pass, unless --now
+  rmSync(out);
+  r = l.call('pass');
+  assert.deepEqual([r.status, r.stdout, existsSync(out)], [0, 'no events: nothing to do\n', false]);
+  assert.equal(l.call('pass', '--now').status, 0);
+  assert.equal(readFileSync(out, 'utf8'), 'none');
+  // a pass that runs (here: this process) is not started a second time
+  writeFileSync(join(l.lab, 'pass.pid'), `${process.pid}\n`);
+  r = l.call('pass', '--now');
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, new RegExp(`a pass of .* runs already \\(process ${process.pid}\\)`));
+  rmSync(join(l.lab, 'pass.pid'));
+  // an agent that fails makes the pass fail
+  writeFileSync(join(l.lab, 'config.json'), JSON.stringify({ agent: 'exit 4' }));
+  assert.equal(l.call('pass', '--now').status, 1);
+  assert.match(l.log(), /pass ended, exit 4\n$/);
+  writeFileSync(join(l.lab, 'config.json'), '{}');
+  assert.match(l.call('pass', '--now').stderr, /no "agent" in .*config.json/);
+  assert.match(l.call('pass', '--later').stderr, /^usage: /);
+});
+
+test('lab run: idle once until the queue changes, the watch, and a new start when the code changed', { skip }, async () => {
+  const seen = join(tmp, 'idle', 'issues.txt'), passes = join(tmp, 'idle', 'passes.txt');
+  const l = labOf('idle', { watch: `cat ${seen}`, watchEvery: 0, pass: `echo started >> ${passes}` });
+  writeFileSync(seen, '281\n');
+  const waiting = () => readFileSync(join(l.lab, 'pending.txt'), 'utf8').trim().split('\n').map((x) => x.split(' ').slice(1).join(' '));
+  assert.equal(l.call('run', '--once').status, 0);
+  // the first look at the watch is its baseline
+  assert.deepEqual(waiting(), ['idle']);
+  assert.equal(l.call('run', '--once').status, 0);
+  assert.deepEqual(waiting(), ['idle'], 'the same queue is idle once');
+  writeFileSync(seen, '281\n290\n');
+  assert.equal(l.call('run', '--once').status, 0);
+  assert.deepEqual(waiting(), ['idle', 'watch']);
+  // the pass was started at each start of the queue, since the events still wait
+  assert.equal(readFileSync(passes, 'utf8'), 'started\n'.repeat(3));
+  // a queue that changed is idle again: here an experiment that waits for runs of somebody else
+  const held = experimentOf({ name: 'held', binary: evolve, reuse: { '283-held-5': 'nobody-5', '283-held-6': 'nobody-6' } });
+  assert.equal(l.call('add', l.file(held)).status, 0);
+  writeFileSync(join(l.lab, 'queue.txt'), 'STOP\n283-held\n');
+  assert.equal(l.call('run', '--once').status, 0);
+  assert.deepEqual(waiting(), ['idle', 'watch'], 'a STOP line ends the queue before it is idle');
+  writeFileSync(join(l.lab, 'queue.txt'), '283-held\n');
+  assert.equal(l.call('run', '--once').status, 0);
+  assert.deepEqual(waiting(), ['idle', 'watch', 'idle']);
+  assert.equal(readFileSync(join(l.lab, 'idle.txt'), 'utf8'), '283-held open');
+
+  // between runs the queue ends with 3 when its code changed
+  const code = join(tmp, 'idle', 'code.mjs');
+  writeFileSync(code, '// one\n');
+  const p = spawn(process.execPath, [join(root, 'tools/lab.mjs'), 'run'], { env: { ...l.env, LAB_CODE: code }, stdio: 'ignore' });
+  const ended = new Promise((resolve) => p.on('exit', (c, sig) => resolve(c ?? sig)));
+  const limit = Date.now() + 30000 * slowdown();
+  while (!/the lab starts\n$/.test(l.log()) && Date.now() < limit) await new Promise((r) => setTimeout(r, 20));
+  writeFileSync(code, '// two\n');
+  // a queue that does not see it would wait for ever: give it 30 s
+  const timer = setTimeout(() => p.kill('SIGKILL'), 30000 * slowdown());
+  const code3 = await ended;
+  clearTimeout(timer);
+  assert.equal(code3, 3, l.log());
+  assert.match(l.log(), /the code of the lab changed: it starts again \(exit 3\)\n$/);
 });
