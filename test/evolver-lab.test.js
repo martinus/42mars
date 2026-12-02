@@ -501,3 +501,24 @@ test('lab run: idle once until the queue changes, the watch, and a new start whe
   assert.equal(code3, 3, l.log());
   assert.match(l.log(), /the code of the lab changed: it starts again \(exit 3\)\n$/);
 });
+
+test('lab run: an experiment that waits for a run of somebody else gets its verdict while another one plays, and then low', { skip }, async () => {
+  const l = labOf('settle');
+  const b = experimentOf({ name: 'b', checkpoints: [4, 8], seeds: [5], rule: 'none' });
+  const a = experimentOf({ name: 'a', checkpoints: [2, 4], seeds: [5], rule: 'none', reuse: { '283-a-5': 'other-5' } });
+  assert.equal(l.call('add', l.file(a)).status, 0);
+  assert.equal(l.call('add', l.file(b)).status, 0);
+  const p = spawn(process.execPath, [join(root, 'tools/lab.mjs'), 'run', '--once'], { env: l.env, stdio: 'ignore' });
+  const ended = new Promise((resolve) => p.on('exit', (c, sig) => resolve(c ?? sig)));
+  const limit = Date.now() + 60000 * slowdown();
+  while (!/283-b-5 starts/.test(existsSync(join(l.lab, 'lab.log')) ? l.log() : '') && Date.now() < limit) await new Promise((r) => setTimeout(r, 20));
+  // the run of somebody else gets its scores at batches 2 and 4 while 283-b-5 plays
+  mkdirSync(l.dir('other-5'));
+  const score = (batch) => JSON.stringify({ type: 'score', batch, islands: [1, 2, 3, 4].map((island) => ({ island, score: 100 + island, warriors: [] })) });
+  writeFileSync(join(l.dir('other-5'), 'islands.jsonl'), `${score(2)}\n${score(4)}\n`);
+  assert.equal(await ended, 0, l.log());
+  const log = l.log();
+  assert.ok(log.indexOf('event: verdict 283-a report') < log.indexOf('283-b-5 ended'), log);
+  const waiting = readFileSync(join(l.lab, 'pending.txt'), 'utf8').trim().split('\n').map((x) => x.split(' ').slice(1).join(' '));
+  assert.deepEqual(waiting, ['verdict 283-a report', 'low 283-b', 'verdict 283-b report', 'idle']);
+});
