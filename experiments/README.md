@@ -38,3 +38,4 @@ The finished experiments (`node tools/lab.mjs ledger`). The differences are poin
 
 | date | issue | experiment | bed | question | arms against the control | verdict | hours |
 |---|---|---|---|---|---|---|---|
+| 2026-12-02 | #275 | `275-damaged` | sprint | From Origami, do islands that start from a copy broken by two changes (origami275/k2) end higher than islands that start from Origami itself? In #275 the two best warriors came from k = 2 (152.3 and 150.2, against 148.3 from the intact start), while the mean of its islands was 20 points lower. The best island counts next to the mean. | `k2` −26.0 ± 9.0 | drop | 2.9 |

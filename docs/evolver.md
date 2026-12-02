@@ -1279,3 +1279,43 @@ The arm was 1.33 below the control per island, with a standard error of 2.35, an
 - **The run fell behind from the start and never caught up.** At batch 100 its mean was 14 points below the control's, and it ended 4.4 below on the best and 3.9 on the mean. The learned weights tune what is there, and the run settled on one design sooner.
 
 **Verdict** (Martin, 30th November 2026): below the control, so the weights stay fixed. There is no '94 run, and `--changes-learn` stays as an option. A success of "stayed in the list" rewards the changes that tune the design on top. A change that starts a better design rarely stays in one step (#275), so no weights learned from that signal can favour it.
+
+## A damaged start: `275-damaged` (#275)
+
+2nd December 2026, a sprint of the lab (`experiments/275-damaged.json`): 16 islands from batch 0, `--migrate 0`, the odd ones from Origami, the even ones from the first 8 copies of `origami275/k2` (Origami with two changes, `42spectrum --damage 2`; island 2k has copy k). The question: in #275 the two best warriors came from k = 2 (152.3 and 150.2, against 148.3 from the intact start) while its islands' mean was 20 points lower, so does a damaged start give a better best island?
+
+```sh
+node tools/lab.mjs verdict 275-damaged
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 275-damaged-511 | 25 | origami | 8 | 137.1 | 1.5 | 138.9 (Rowdy Cobra V, island 11) |  |  |  |
+| 275-damaged-511 | 25 | k2 | 8 | 111.1 | 25.3 | 139.9 (Salty Basilisk, island 12) | −26.0 | 8.95 | −2.91 |
+
+The sprint stopped at batch 25 by its rule (every arm at z ≤ −2), after 2.9 hours; seed 512 did not run.
+
+**Each copy does what it did in #275.** The same 8 copies, on this sprint at batch 25 and in `origami275-k2` at batch 100 (`tools/run-report.mjs`), with the kind of the island's best:
+
+| copy | `275-damaged-511`, batch 25 | `origami275-k2`, batch 100 |
+|---|---|---|
+| 1 | 89.4, scanner | 124.8, paper |
+| 2 | 85.7, scanner | 99.6, paper |
+| 3 | 134.5, paper | 151.0, paper |
+| 4 | 92.5, paper | 92.7, paper |
+| 5 | 134.9, paper | 140.1, paper |
+| 6 | **139.9**, paper | 139.3, paper |
+| 7 | 83.4, stone | 96.4, scanner |
+| 8 | 128.4, paper | 128.4, paper |
+
+Copies 3, 5 and 6 recover on both seeds, copies 1, 2, 4 and 7 on neither. Every intact island was at 134.5 to 138.9. The best damaged island (copy 6) was 1.0 above the best intact one at batch 25, which is inside the noise. In #275 the best damaged islands passed the intact ones only at batches 59 and 89, later than a sprint goes.
+
+**The best warrior by the kind of its opponents** (`tools/tournament.mjs --bench`, then `tools/hill-kinds.mjs --bench`, points per 100 rounds against the 1,107):
+
+| warrior | paper | mover | scanner | stone | other | all |
+|---|---|---|---|---|---|---|
+| Salty Basilisk (copy 6, batch 25) | 112.6 | 162.2 | 130.9 | 149.8 | 267.6 | 140.3 |
+| Origami | 106.4 | 149.6 | 129.5 | 147.3 | 246.2 | 134.9 |
+| Iron Mole XIII (`origami275-k1`) | 116.7 | 159.5 | 135.5 | 164.4 | 271.7 | 146.9 |
+
+**Verdict: drop.** A start with two changes cost 26 points of mean, and whether an island recovered depended on the copy, not on the seed: 4 of the 8 copies were lost on both seeds. The damaged arm of #281's step 2 waited for this sprint.
