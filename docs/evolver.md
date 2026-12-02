@@ -196,6 +196,25 @@ What a sprint cannot say: whether an option helps a run to find a design. It mea
 
 Nobody planned this comparison, so it is a hypothesis: from a paper that is there, the screen against all 80 members costs about 4 points. The sprint `sprint-screen-502` (`experiments/283-screen.json`, the same command with seed 502, to batch 50) tests it.
 
+**The calibration sprint: `283-screen`, drop.** 2nd December 2026, `sprint-screen-502`, read by the lab (`"reuse"`; seed 503 did not run):
+
+```sh
+node tools/lab.mjs verdict 283-screen
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| sprint-screen-502 | 25 | plain | 8 | 139.7 | 3.5 | 144.5 (Recursive Wyvern II, island 11) |  |  |  |
+| sprint-screen-502 | 25 | screen80 | 8 | 138.9 | 3.8 | 144.4 (Jittery Pelican III, island 10) | −0.8 | 1.81 | −0.43 |
+| sprint-screen-502 | 50 | plain | 8 | 142.9 | 3.5 | 145.8 (Jittery Kobold VII, island 7) |  |  |  |
+| sprint-screen-502 | 50 | screen80 | 8 | 140.0 | 3.8 | 144.3 (Brazen Python V, island 12) | −2.9 | 1.84 | −1.55 |
+
+- **The noise is as planned.** Inside an arm the islands have a standard deviation of 3.5 to 3.8 at both batches, so the difference of 8 against 8 has a standard error of 1.8, as the test bed assumed (3.7 and 1.9).
+- **The screen against 80 members is behind again.** With `origami275-k0` (−4.1 ± 1.83 at batch 100, another seed) the two give −3.5 ± 1.30 (z = −2.7, weighted by their standard errors): from a paper that is there, the second default island variant costs about 3 points. All 48 warriors of the islands' top 3 are papers, `SPL SPL SPL SPL MOV MOV MOV JMP DAT` among them on 6 of the 16 islands (`run-report`, "Designs on top").
+- **The best warrior** is Jittery Kobold VII (plain, island 7), 145.8 against the 1,107: paper 106.5, mover 159.5, scanner 152.8, stone 160.6, other 258.6 (`tools/hill-kinds.mjs --bench`). Iron Mole XIII (146.9) stays the best of `warriors/evolved/94nop/`.
+
+**Verdict: drop.** `--screen-members 80 --screen-rounds 8` does not help a run from a warrior. It came in for runs from random code, where it broke up lists of `SPL`/`JMP` loops (`docs/evolver-gen.md`), and those were not measured here.
+
 ## E5, eighth comparison: diversity measured against the panel
 
 15th November 2026, one run on 32 threads at nice 10, an hour: a list of 80, a panel of 20 warriors picked as before (the 10 of the sixth comparison plus `omms.red`, `harbinger.red`, `hfb.red`, `unpit.red`, `mandragora.red`, `forty.red`, `gigolo.red`, `perseus.red`, `outcast.red`, `geist.red`: papers, a stone with imps, a vampire, scanners), `--screen-members 10 --diversity panel --panel-rounds 500 --fill`, `--stage` at its default. The push-off's average is over everyone, its SD-score over the 20 panel columns only, each of 500 rounds.
@@ -1320,3 +1339,36 @@ Copies 3, 5 and 6 recover on both seeds, copies 1, 2, 4 and 7 on neither. Every 
 | Iron Mole XIII (`origami275-k1`) | 116.7 | 159.5 | 135.5 | 164.4 | 271.7 | 146.9 |
 
 **Verdict: drop.** A start with two changes cost 26 points of mean, and whether an island recovered depended on the copy, not on the seed: 4 of the 8 copies were lost on both seeds. The damaged arm of #281's step 2 waited for this sprint.
+
+## `shared-target` and `random-loop` from Origami: `172-target-loop` (#172, #201)
+
+2nd December 2026, a sprint of the lab (`experiments/172-target-loop.json`): 24 islands from Origami, `--migrate 0`, to batch 50, three arms as island variants (island i has arm (i − 1) mod 3). The arms add `shared-target=40` (#172) or `random-loop=30` (#201) to the weights of the baseline.
+
+```sh
+node tools/lab.mjs verdict 172-target-loop
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 172-target-loop-521 | 25 | control | 8 | 137.0 | 2.2 | 139.9 (Merry Drone, island 13) |  |  |  |
+| 172-target-loop-521 | 25 | shared-target | 8 | 138.3 | 4.0 | 146.7 (Plucky Wasp II, island 23) | +1.4 | 1.60 | +0.85 |
+| 172-target-loop-521 | 25 | random-loop | 8 | 136.2 | 2.3 | 139.6 (Crispy Worm III, island 3) | −0.7 | 1.12 | −0.64 |
+| 172-target-loop-521 | 50 | control | 8 | 138.8 | 3.0 | 142.6 (Electric Cobra IV, island 1) |  |  |  |
+| 172-target-loop-521 | 50 | shared-target | 8 | 139.9 | 3.6 | 146.4 (best.red, island 23) | +1.1 | 1.65 | +0.68 |
+| 172-target-loop-521 | 50 | random-loop | 8 | 137.5 | 2.0 | 140.5 (Yawning Griffin III, island 18) | −1.2 | 1.27 | −0.97 |
+
+The 24 islands ran 5.5 hours, so the second seed (522) does not fit into the 8 hours of an experiment: the verdict is `budget`, with `random-loop` dropped and `shared-target` open.
+
+- **The lead of `shared-target` is one island.** Island 23 has 146.4 at batch 50; the other 7 islands of the arm average 138.9, as the control's 138.8. The line of best.red (Plucky Wasp II, island 23) has a `shared-target` step at batch 15, next to `count`, `b-operand`, `expression` and `insert`.
+- **Every island stayed a paper**: all 72 warriors of the islands' top 3 are papers, Origami's `SPL SPL SPL SPL MOV MOV MOV JMP DAT` among them on 7 of the 24 islands, most others with a fourth `MOV`, a `JMN` for the `JMP` or a line in front.
+- **The best warrior by the kind of its opponents** (`tools/tournament.mjs --bench`, then `tools/hill-kinds.mjs --bench`, points per 100 rounds against the 1,107):
+
+| warrior | paper | mover | scanner | stone | other | all |
+|---|---|---|---|---|---|---|
+| Plucky Wasp II (`shared-target`, island 23, batch 25) | 120.2 | 168.4 | 133.3 | 155.9 | 270.4 | 146.1 |
+| Origami | 106.4 | 149.6 | 129.5 | 147.3 | 246.2 | 134.9 |
+| Iron Mole XIII (`origami275-k1`) | 116.7 | 159.5 | 135.5 | 164.4 | 271.7 | 146.9 |
+
+Plucky Wasp II has more points against papers than Iron Mole XIII (120.2 against 116.7) and 8.5 fewer against stones.
+
+**Verdict: `random-loop` drop, `shared-target` budget.** `random-loop` was behind at both scores, so it stays at weight 0 for runs from a warrior; whether it helps a run from random code to find a loop is the open part of #201. For `shared-target` the rule asks for a second sprint, which needs more than the 8 hours: that waits for Martin on #172.

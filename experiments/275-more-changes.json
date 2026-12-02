@@ -1,0 +1,13 @@
+{
+  "issue": 275,
+  "name": "more-changes",
+  "question": "From Origami, do islands with --more-changes 50 (one more change after each with 50%, not 35%: 25% of the children get 2 changes, 25% 3 or more) score more than islands with the default 35? Rule 1 of #275 applied: 8 of the 16 islands of origami275-k2 recovered from two changes.",
+  "bed": "sprint",
+  "commit": "37a09ce",
+  "start": "warriors/origami.red",
+  "arms": [
+    { "name": "control", "options": "" },
+    { "name": "more50", "options": "--more-changes 50" }
+  ],
+  "seeds": [531, 532]
+}
