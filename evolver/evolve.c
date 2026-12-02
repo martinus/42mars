@@ -613,10 +613,12 @@ static int new_islands(int argc, char **argv, cli *c, const params *p, uint32_t 
     return 2;
   }
   static params variants[ISLANDS_MAX];
-  if (!c->variant_n && islands_n >= 2) { // new runs of islands: half exploit, half explore (gen-var16-rnd)
+  if (!c->variant_n && islands_n >= 2) {
+    // new runs of islands from random code: half exploit, half explore (gen-var16-rnd); from a warrior
+    // (--start) only the plain one: the screen against 80 members lost there twice, −3.5 ± 1.3 (#290)
     c->variant[0] = "";
     c->variant[1] = "--screen-members 80 --screen-rounds 8";
-    c->variant_n = 2;
+    c->variant_n = p->start[0] ? 1 : 2;
     c->variant_default = 1;
   }
   if (c->variant_n > islands_n) {
