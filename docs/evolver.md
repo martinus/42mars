@@ -1478,3 +1478,43 @@ The rows of the scores of the rule (the reused controls go on to batch 2,000):
 Against Jolly Kobold XXXVI the gap is largest against movers (−19.1 on 166 of the 429, 7.4 points of the total), then stones (−14.8 on 133, 4.6 points).
 
 **Verdict: drop.** Runs from random code keep both variants by default; runs with `--start` stay plain (#294).
+
+## A random loop from random code: `201-loop-tiny` (#201)
+
+2nd December 2026, a `tiny500` experiment of the lab (`experiments/201-loop-tiny.json`): from random code on the tiny hill, 16 islands with the default two variants, `--island-panels own --migrate 5 --migrate-to random`, to batch 500. The arm `random-loop` adds `random-loop=30` to the weights of the changes. The sprint from Origami (`172-target-loop`) had dropped it, but a paper already has its loop; this asks whether it helps a run that has none yet. The controls are reused: `290-plain-tiny-control-201` (played on 37a09ce), `tiny-own16-217` and `tiny-own16-233`.
+
+```sh
+node tools/lab.mjs verdict 201-loop-tiny
+```
+
+The rows of the scores of the rule (the reused controls go on to batch 2,000):
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control |
+|---|---|---|---|---|---|---|---|
+| seed 201 | 250 | control | 16 | 145.7 | 2.4 | 150.0 (Jittery Golem II, island 16) |  |
+| seed 201 | 250 | random-loop | 16 | 145.4 | 1.4 | 148.5 (Unstable Kernel II, island 15) | −0.3 |
+| seed 201 | 500 | control | 16 | 153.5 | 2.0 | 156.2 (best.red, island 11) |  |
+| seed 201 | 500 | random-loop | 16 | 149.8 | 2.0 | 152.5 (Crispy Kernel XXI, island 1) | −3.7 |
+| seed 217 | 250 | control | 16 | 132.1 | 6.9 | 142.0 (Unruly Drone III, island 13) |  |
+| seed 217 | 250 | random-loop | 16 | 138.6 | 1.1 | 139.8 (Fuzzy Wasp, island 8) | +6.5 |
+| seed 217 | 500 | control | 16 | 148.1 | 3.2 | 152.1 (Icy Drone XXXV, island 5) |  |
+| seed 217 | 500 | random-loop | 16 | 147.6 | 1.8 | 150.0 (best.red, island 1) | −0.5 |
+| seed 233 | 250 | control | 16 | 138.6 | 2.5 | 144.4 (Golden Golem XII, island 11) |  |
+| seed 233 | 250 | random-loop | 16 | 139.3 | 4.3 | 145.4 (Frantic Jackal VIII, island 7) | +0.8 |
+| seed 233 | 500 | control | 16 | 150.7 | 3.4 | 153.0 (Glitchy Golem VI, island 4) |  |
+| seed 233 | 500 | random-loop | 16 | 150.8 | 1.0 | 152.4 (best.red, island 1) | +0.0 |
+
+`random-loop` against `control` at batch 500, 3 seeds: −1.4 ± 1.16, z = −1.19, ahead on 1 of 3. 3.0 hours.
+
+- **The change is on every best line, but rarely.** The lines of the three best.red have 1 `random-loop` step of 110 (seed 201), 2 of 151 (217, both before batch 21) and 3 of 127 (233, the last at batch 73); a-operand and b-operand have 24 to 28 each.
+- **No new design.** The top 3 of every island are the design of the controls and of `290-plain-tiny`: `SPL` or `SPL SPL`, then `MOV` through `<`, `{`, `>` and `}` operands to the 20 lines (`run-report`'s "Designs on top"). The best.red of seeds 201 and 217 end with a jump back to the top of that block (`JMP $-18`, `SPL $-13`), which the controls' best.red lack, and score no more for it.
+- **The best warrior of the arm** is Crispy Kernel XXI (seed 201, island 1, batch 500), 151.2 against the 429 benched by itself. By the kind of its opponents, next to the experiment's best, the control's Clever Scorpion VIII (`290-plain-tiny`):
+
+| warrior | paper (10) | mover (166) | scanner (80) | stone (133) | other (47) | all |
+|---|---|---|---|---|---|---|
+| Clever Scorpion VIII (control, seed 201) | 125.3 | 131.1 | 192.4 | 144.4 | 216.8 | 154.5 |
+| Crispy Kernel XXI (`random-loop`, seed 201) | 116.6 | 129.9 | 180.2 | 146.0 | 199.6 | 151.2 |
+
+It loses its points against scanners (−12.2 on 80) and the rest (−17.2 on 47); against movers and stones it is level.
+
+**Verdict: drop.** `random-loop` stays off by default; with the sprint from Origami (−1.2 ± 1.3) it lost from a warrior and from random code.
