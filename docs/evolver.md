@@ -1395,3 +1395,45 @@ The measurement: the 3 best by panel average of each island (the `values` event 
 - **Removing it costs nothing; keeping it costs a little.** 20 of the 47 different warriors of `origami275-k0` with dead lines ("at most 2"), those with the most first, from 8 islands, 3 to 60 dead lines each, with those lines replaced by `DAT 0, 0`, against the 1,107 warriors of `warriors/koenigstuhl/94nop`, 100 rounds (`tools/tournament.mjs --bench`): all 20 score more, by 0.1 to 1.2 points, 0.77 in the mean (Looping Mammoth X 146.0 to 146.8, Recursive Troll III 147.7 to 148.3, Pixelated Python XXV 142.0 to 143.2). So the loose definition finds no line the warrior needs. Empty cells are what a scanner passes over, so the dead lines were probably a little more target, not a decoy.
 
 Verdict: **stop** (rule 1). `--trim` and changes on live lines are not built; `--parsimony` (#172), which was to join that sprint, stays off by default.
+
+## Changes per child: `275-more-changes` (#275)
+
+2nd December 2026, a sprint of the lab (`experiments/275-more-changes.json`): 16 islands from Origami, `--migrate 0`, to batch 50, `--more-changes 50` (#289) on the even islands against the default 35 on the odd ones. Rule 1 of #275 named it: 8 of the 16 islands of `origami275-k2` recovered from two changes, so the number of changes per child might be a lever. With 35, 65% of the children get one change, 23% two and 12% three or more; with 50 it is 50%, 25% and 25%.
+
+```sh
+node tools/lab.mjs verdict 275-more-changes
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 275-more-changes-531 | 25 | control | 8 | 139.8 | 4.7 | 146.8 (Scarlet Heron, island 15) |  |  |  |
+| 275-more-changes-531 | 25 | more50 | 8 | 137.6 | 3.7 | 143.5 (Savage Wasp II, island 2) | −2.2 | 2.10 | −1.04 |
+| 275-more-changes-531 | 50 | control | 8 | 139.1 | 4.1 | 146.2 (Fearless Heron VIII, island 15) |  |  |  |
+| 275-more-changes-531 | 50 | more50 | 8 | 139.1 | 4.5 | 144.7 (Jittery Lemur III, island 16) | +0.0 | 2.17 | +0.02 |
+| 275-more-changes-532 | 25 | control | 8 | 138.5 | 4.4 | 145.5 (Plucky Narwhal III, island 13) |  |  |  |
+| 275-more-changes-532 | 25 | more50 | 8 | 139.1 | 4.4 | 146.2 (Brazen Kraken III, island 6) | +0.5 | 2.21 | +0.24 |
+| 275-more-changes-532 | 50 | control | 8 | 140.2 | 4.0 | 146.2 (Wandering Narwhal II, island 13) |  |  |  |
+| 275-more-changes-532 | 50 | more50 | 8 | 140.7 | 4.4 | 145.0 (best.red, island 6) | +0.5 | 2.10 | +0.25 |
+
+Both seeds ran to batch 50, 7.4 hours together; the two sprints give +0.3 ± 1.5 (z = +0.19).
+
+- **Children with more changes rarely pass the screen.** Of the children that entered an island's list after batch 0 (`enter` events, 6,400 per arm and seed), with one, two, and three or more changes:
+
+  | seed | control (35) | more50 (50) |
+  |---|---|---|
+  | 531 | 86.2%, 11.6%, 2.1% | 78.6%, 16.8%, 4.6% |
+  | 532 | 86.5%, 11.4%, 2.1% | 77.0%, 17.4%, 5.6% |
+
+  Drawn are 65/23/12 and 50/25/25. Children with three or more changes are a fifth as common among those that enter as among those drawn, so most of what 50 adds goes to children that fail the screen.
+- **Every island stayed a paper.** All 96 warriors of the islands' top 3 are papers, the most common design Origami's own `SPL SPL SPL SPL MOV MOV MOV JMP DAT` (5 on 3 islands in seed 531, 10 on 6 islands in seed 532), next to one with a fourth `MOV` and one with `JMN` for the `JMP`. The longest line of a best.red, Wandering Narwhal II (seed 532, control), took 21 steps to 77 lines, 6 of them `duplicate`.
+- **The best warrior by the kind of its opponents** (`tools/tournament.mjs --bench`, then `tools/hill-kinds.mjs --bench`, points per 100 rounds against the 1,107):
+
+| warrior | paper | mover | scanner | stone | other | all |
+|---|---|---|---|---|---|---|
+| Scarlet Heron (control, island 15, batch 25) | 118.6 | 168.3 | 138.1 | 158.5 | 271.8 | 147.5 |
+| Origami | 106.4 | 149.6 | 129.5 | 147.3 | 246.2 | 134.9 |
+| Iron Mole XIII (`origami275-k1`) | 116.7 | 159.5 | 135.5 | 164.4 | 271.7 | 146.9 |
+
+Scarlet Heron is Origami with a fourth `MOV` and other constants, 10 lines, found at batch 18 of a control island. At 147.5 it passes Iron Mole XIII (146.9) and is now the best of `warriors/evolved/94nop/` by the whole hill; it gains against papers, movers and scanners and loses 5.9 against stones.
+
+**Verdict: drop.** One more change with 50% instead of 35% moved the mean by +0.3 ± 1.5. `--more-changes` stays at 35 by default.
