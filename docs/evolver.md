@@ -1371,4 +1371,27 @@ The 24 islands ran 5.5 hours, so the second seed (522) does not fit into the 8 h
 
 Plucky Wasp II has more points against papers than Iron Mole XIII (120.2 against 116.7) and 8.5 fewer against stones.
 
-**Verdict: `random-loop` drop, `shared-target` budget.** `random-loop` was behind at both scores, so it stays at weight 0 for runs from a warrior; whether it helps a run from random code to find a loop is the open part of #201. For `shared-target` the rule asks for a second sprint, which needs more than the 8 hours: that waits for Martin on #172.
+**Verdict: `random-loop` drop, `shared-target` budget.** `random-loop` was behind at both scores, so it stays at weight 0 for runs from a warrior; whether it helps a run from random code to find a loop is the open part of #201. For `shared-target` the rule asks for a second sprint, which needs more than the 8 hours: that waits for Martin on #172. Martin's decision (2nd December 2026): no second sprint, `shared-target` is dropped and stays at weight 0. Its lead was island 23 alone (the other 7 islands of the arm 138.9, the control 138.8), and a second sprint would have had to bring about +3.9.
+
+## Dead code in the members (#279, step 1)
+
+2nd December 2026. #279 proposed to trim the code of members that never runs (`--trim`), or to aim the changes at live lines, once a measurement showed that members carry much of it. Its rule 1, set before: a median of under 20% dead lines on '94 stops it. The measurement stops it.
+
+The measurement: the 3 best by panel average of each island (the `values` event of the batch), 48 warriors per row. Each plays one round against each of 20 warriors of its run's folder (evenly spaced by file name), with the watch. A line is used in a round when the warrior's own code executes it in its place (before anything stored over it), points at it with an operand (the A and B pointer of the trace, and the pointer cell of an indirect operand), or when the warrior executes a copy of it. "Never" is the definition of #279: no round uses the line. It is too strict: in Looping Mammoth X (`origami275-k0`, island 7), only 12 of the 32 lines that `ORG 32` skips are never used; the other 20 are used in 1 to 3 of the 20 rounds, against 6 of the opponents, when a process strays there. With all 32 replaced by `DAT 0, 0` it scores 146.8 against 146.0 (#279). So the table also has "at most 2": lines used in at most 2 of the 20 rounds.
+
+| run, batch | warriors | lines, median (range) | dead "never": median / 90th percentile / warriors with any | "at most 2": median / 90th percentile / with any | "at most 2", of all lines | islands with a top-3 warrior 20% dead or more |
+|---|---|---|---|---|---|---|
+| `origami275-k0`, batch 100 | 48 | 13 (9 to 43) | 0% / 28% / 11 | 7% / 67% / 28 | 31% | 7 |
+| `origami275-k0`, batch 200 | 48 | 14 (9 to 76) | 0% / 38% / 18 | 8% / 71% / 28 | 38% | 6 |
+| `94-own16` (seed 301), batch 1,000 | 48 | 5 (4 to 6) | 0% / 0% / 0 | 0% / 0% / 3 | 1% | 0 |
+| `94-base-302`, batch 1,000 | 48 | 4 (4 to 75) | 0% / 0% / 0 | 0% / 0% / 3 | 11% | 1 |
+| `94-base-303`, batch 999 | 48 | 6 (2 to 95) | 0% / 0% / 0 | 0% / 0% / 1 | 0% | 0 |
+| `94-base-304`, batch 999 | 48 | 82 (44 to 100) | 0% / 2% / 14 | 9% / 38% / 36 | 16% | 7 |
+| `tiny-own16`, batch 2,000 | 48 | 20 (18 to 20) | 0% / 0% / 1 | 0% / 0% / 5 | 1% | 0 |
+
+- **The median warrior has no dead code, or under a tenth.** On '94 the median is 0% by the strict definition everywhere and 7 to 9% by the loose one; rule 1 says stop.
+- **The dead code sits on a few islands.** In `origami275-k0` 6 or 7 of the 16 islands have a top-3 warrior with 20% or more, and those are long: island 10's three best at batch 200 have 76 lines, 60 of them used in at most 2 rounds (Recursive Troll III). Of all lines of the 48 warriors that is a third. The runs from random code have short warriors (a median of 4 to 6 lines on seeds 301 to 303) without dead code; seed 304's are 82 lines in the median, 9% dead.
+- **The tiny hill has none**: 20 lines is the limit there, and its warriors are 18 to 20 lines long with 1% of the lines dead.
+- **Removing it costs nothing; keeping it costs a little.** 20 of the 47 different warriors of `origami275-k0` with dead lines ("at most 2"), those with the most first, from 8 islands, 3 to 60 dead lines each, with those lines replaced by `DAT 0, 0`, against the 1,107 warriors of `warriors/koenigstuhl/94nop`, 100 rounds (`tools/tournament.mjs --bench`): all 20 score more, by 0.1 to 1.2 points, 0.77 in the mean (Looping Mammoth X 146.0 to 146.8, Recursive Troll III 147.7 to 148.3, Pixelated Python XXV 142.0 to 143.2). So the loose definition finds no line the warrior needs. Empty cells are what a scanner passes over, so the dead lines were probably a little more target, not a decoy.
+
+Verdict: **stop** (rule 1). `--trim` and changes on live lines are not built; `--parsimony` (#172), which was to join that sprint, stays off by default.
