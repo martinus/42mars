@@ -508,6 +508,44 @@ static void test_mix(void) {
   CHECK(!ops[0] && !memcmp(&c, &p, sizeof c), "crossover without a second parent changed something: %s", ops);
 }
 
+// --more-changes (#275): the chance of one more change after each. 0 gives
+// one change, 100 the most, GENOME_MORE is genome_breed() with the same
+// numbers drawn, and 50 gives one change to half of the children; a
+// generator (gen_breed_forbid()) the same.
+static uint32_t words(const char *ops) {
+  uint32_t n = 0;
+  for (const char *c = ops; *c; c++) n += (c == ops || c[-1] == ' ') && *c != ' ';
+  return n;
+}
+
+static void test_more_changes(void) {
+  genome_mix m;
+  CHECK(genome_mix_parse(&m, "opcode=1,org=3") == 0, "opcode=1,org=3"); // both always apply
+  rng r = rng_seed(31, 32, 33);
+  genome p, c, d;
+  char ops[96], ops2[96];
+  uint32_t count[GENOME_CHANGES_MAX + 1] = {0}, wrong = 0;
+  for (int round = 0; round < 4000; round++) {
+    genome_random(&p, &r, CORE, 2 + rng_below(&r, 20));
+    if (round & 1) genome_as_generator(&p);
+    const uint32_t more = round % 4 < 2 ? 0 : 100;
+    genome_breed_forbid(&c, &p, &p, &r, CORE, 40, &m, 0, more, ops, sizeof ops);
+    wrong += words(ops) != (more ? GENOME_CHANGES_MAX : 1);
+    rng r1 = r, r2 = r;
+    genome_breed_forbid(&c, &p, &p, &r1, CORE, 40, &m, 0, GENOME_MORE, ops, sizeof ops);
+    genome_breed(&d, &p, &p, &r2, CORE, 40, &m, ops2, sizeof ops2);
+    CHECK(r1.s == r2.s && !strcmp(ops, ops2) && genome_hash(&c, CORE) == genome_hash(&d, CORE), "more %u is not genome_breed(): '%s' '%s'",
+          GENOME_MORE, ops, ops2);
+    genome_breed_forbid(&c, &p, &p, &r, CORE, 40, &m, 0, 50, ops, sizeof ops);
+    count[words(ops)]++;
+  }
+  CHECK(wrong == 0, "--more-changes 0 or 100: %u children with another number of changes", wrong);
+  // 50: one change for half, two for a quarter, an eighth three
+  CHECK(count[0] == 0 && count[1] > 1850 && count[1] < 2150 && count[2] > 880 && count[2] < 1120 && count[3] > 400 &&
+            count[3] < 600,
+        "--more-changes 50: %u, %u, %u, %u children with 0 to 3 changes", count[0], count[1], count[2], count[3]);
+}
+
 // genome_mix_learn() (--changes-learn, #251): a kind whose children never succeed falls to a quarter of its
 // weight and no further, one that always succeeds rises to 4 times it and no further, a kind with few children is
 // pulled to the mean, no kind drawn goes to 0, one of weight 0 stays 0, and no success at all changes nothing.
@@ -556,6 +594,7 @@ int main(void) {
   test_changes();
   test_loop();
   test_mix();
+  test_more_changes();
   test_learn();
   if (failures) {
     fprintf(stderr, "%d failures\n", failures);
