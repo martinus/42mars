@@ -49,6 +49,7 @@ params default_params(void) {
   p.ladder_every = 10;
   p.learn_every = 20;
   p.learn_window = 100;
+  p.more_changes = GENOME_MORE;
   p.ladder_above = 200;
   return p;
 }
@@ -67,7 +68,7 @@ static void usage(void) {
           "         [--batch 128] [--survivors N] [--rounds 100] [--screen-rounds 20] [--screen-factor 0.8]\n"
           "         [--bench-every 10] [--bench-rounds 100] [--alpha 1] [--sd opponent|sum]\n"
           "         [--reintroduce 0.02] [--init-length 10] [--seed 1] [--draw-seed S]\n"
-          "         [--parents value|duel] [--start <dir>] [--changes name=weight,...]\n"
+          "         [--parents value|duel] [--start <dir>] [--changes name=weight,...] [--more-changes 35]\n"
           "         [--panel-choice picked|random|kinds] [--pick-sample 300] [--panel-files a.red,b.red,...]\n"
           "         [--screen-members N] [--screen-stop z | --screen-check z] [--stage N (screen rounds; 0 none)]\n"
           "         [--fill | --no-fill] [--panel-rounds N] [--diversity all|panel] [--average all|panel]\n"
@@ -341,6 +342,10 @@ static void option_number(cli *c, const char *a, int number, double d, uint32_t 
   else if (!strcmp(a, "--ladder-every")) p->ladder_every = u, c->ladder_option = 1;
   else if (!strcmp(a, "--learn-every")) p->learn_every = u, c->learn_option = 1;
   else if (!strcmp(a, "--learn-window")) p->learn_window = u, c->learn_option = 1;
+  else if (!strcmp(a, "--more-changes")) {
+    if (!number || d != u || u > 100) usage(); // a whole number of percent
+    p->more_changes = u;
+  }
   else if (!strcmp(a, "--ladder-above")) p->ladder_above = d, c->ladder_option = 1;
 
   else if (!strcmp(a, "--screen-stop") || !strcmp(a, "--screen-check")) {

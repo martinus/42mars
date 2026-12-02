@@ -543,13 +543,14 @@ int genome_has_opcode(const genome *x, uint32_t ops) {
 
 void genome_breed(genome *child, const genome *p1, const genome *p2, rng *r, uint32_t core, uint32_t max_length,
                   const genome_mix *mix, char *ops, size_t ops_n) {
-  genome_breed_forbid(child, p1, p2, r, core, max_length, mix, 0, ops, ops_n);
+  genome_breed_forbid(child, p1, p2, r, core, max_length, mix, 0, GENOME_MORE, ops, ops_n);
 }
 
 void genome_breed_forbid(genome *child, const genome *p1, const genome *p2, rng *r, uint32_t core, uint32_t max_length,
-                         const genome_mix *mix, uint32_t forbid, char *ops, size_t ops_n) {
+                         const genome_mix *mix, uint32_t forbid, uint32_t more, char *ops, size_t ops_n) {
   if (p1->generated) {
-    gen_breed_forbid(&child->p, &p1->p, p2 && p2->generated ? &p2->p : 0, r, core, max_length, mix, forbid, ops, ops_n);
+    gen_breed_forbid(&child->p, &p1->p, p2 && p2->generated ? &p2->p : 0, r, core, max_length, mix, forbid, more, ops,
+                     ops_n);
     generate(child, core, max_length);
     return;
   }
@@ -563,7 +564,7 @@ void genome_breed_forbid(genome *child, const genome *p1, const genome *p2, rng 
   genome *y = forbid ? malloc(sizeof *y) : 0; // --no-spl: the change on a copy, kept when the warrior has none
   if (forbid && !y) abort();
   uint32_t changes = 1;
-  while (changes < 6 && rng_chance(r, 0.35)) changes++;
+  while (changes < GENOME_CHANGES_MAX && rng_chance(r, more / 100.0)) changes++; // 35 / 100.0 is 0.35
   for (uint32_t c = 0; c < changes && total; c++) {
     for (int tries = 0; tries < 16; tries++) {
       uint64_t d = rng_below(r, total);

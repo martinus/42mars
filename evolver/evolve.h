@@ -87,6 +87,7 @@ typedef struct {
   uint32_t learn_every, learn_window; // --learn-every E, --learn-window W: a step every E batches over the last W
   uint32_t optimize_moves;  // --optimize-moves: the bits of MOVE_* that --optimize tries, 0 constants only
   double ladder_above;      // --ladder-above T: a panel warrior is beaten when the median of the members' points against it is T or more
+  uint32_t more_changes;    // --more-changes P: the chance in percent of one more change after each change of a child (#275)
 } params;
 
 enum { PARENTS_VALUE, PARENTS_DUEL }; // 2 was --parents yield, removed in #271: a state with it is refused

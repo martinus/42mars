@@ -1277,11 +1277,11 @@ static void test_forbid(void) {
       for (uint32_t i = 0; i < g.len; i++) g.g[i].op = g.g[i].op == GENOME_SPL ? 0 : g.g[i].op;
       for (uint32_t i = 0; i < g2.len; i++) g2.g[i].op = g2.g[i].op == GENOME_SPL ? 0 : g2.g[i].op;
       rng r1 = rng_seed(134, (uint64_t)round, 0), r2 = r1, r3 = r1;
-      genome_breed_forbid(&gc, &g, &g2, &r1, CORE, max, &only, mask, ops, sizeof ops);
+      genome_breed_forbid(&gc, &g, &g2, &r1, CORE, max, &only, mask, GENOME_MORE, ops, sizeof ops);
       CHECK(!list_has_spl(&gc) && !genome_has_opcode(&gc, mask), "%s on a list gave SPL", genome_change_name(kind));
       changed[kind] += gc.len != g.len || memcmp(gc.g, g.g, g.len * sizeof g.g[0]) || gc.start != g.start;
       static genome a, b;
-      genome_breed_forbid(&a, &g, &g2, &r2, CORE, max, &only, 0, ops, sizeof ops);
+      genome_breed_forbid(&a, &g, &g2, &r2, CORE, max, &only, 0, GENOME_MORE, ops, sizeof ops);
       genome_breed(&b, &g, &g2, &r3, CORE, max, &only, ops, sizeof ops);
       with[kind] += list_has_spl(&a);
       CHECK(genome_has_opcode(&a, mask) == list_has_spl(&a), "genome_has_opcode()");
@@ -1295,10 +1295,10 @@ static void test_forbid(void) {
     // the parent's warrior has no SPL, and its lines may write one only through what a change makes
     CHECK(!writes_spl(&x, max), "a parent with SPL");
     rng r1 = rng_seed(135, (uint64_t)round, 0), r2 = r1, r3 = r1;
-    gen_breed_forbid(&child, &x, &p2, &r1, CORE, max, &only, mask, ops, sizeof ops);
+    gen_breed_forbid(&child, &x, &p2, &r1, CORE, max, &only, mask, GENOME_MORE, ops, sizeof ops);
     CHECK(!writes_spl(&child, max), "%s (%s) gave SPL:\n%s", genome_change_name(kind), ops, text_of(&child));
     changed[kind] += !same_warrior(&child, &x, max);
-    gen_breed_forbid(&child, &x, &p2, &r2, CORE, max, &only, 0, ops, sizeof ops);
+    gen_breed_forbid(&child, &x, &p2, &r2, CORE, max, &only, 0, GENOME_MORE, ops, sizeof ops);
     gen_breed(&plain, &x, &p2, &r3, CORE, max, &only, ops, sizeof ops);
     with[kind] += writes_spl(&child, max);
     CHECK(r2.s == r3.s && same_gen(&child, &plain), "mask 0 is not gen_breed()");

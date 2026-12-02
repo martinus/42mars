@@ -31,7 +31,8 @@ static const param_field param_fields[] = {
     GONE("--difference"), PF('d', pareto), PF('d', mirror), PF('g', clear), PF('d', gen), GONE("--refactor"),
     PF('u', min_length), PF('g', tie), PF('d', parsimony), PF('d', no_spl),
     PF('d', survivors_by), PF('d', replace_parent), PF('d', events_brief), PF('d', ladder), PF('u', ladder_every),
-    PF('g', ladder_above), GONE(0), PF('d', changes_learn), PF('u', learn_every), PF('u', learn_window)};
+    PF('g', ladder_above), GONE(0), PF('d', changes_learn), PF('u', learn_every), PF('u', learn_window),
+    PF('u', more_changes)};
 #define PARAM_FIELDS (sizeof param_fields / sizeof *param_fields)
 
 static void save_params(FILE *f, const params *p) {

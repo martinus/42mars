@@ -173,8 +173,15 @@ int genome_mix_parse(genome_mix *m, const char *text);
 // "name=weight,..." of the kinds whose weight is not 0, in CH_* order.
 size_t genome_mix_text(const genome_mix *m, char *buf, size_t n);
 
+// The chance in percent of one more change after each change of a child, up
+// to GENOME_CHANGES_MAX changes: 23% of the children get 2 (--more-changes,
+// #275).
+#define GENOME_MORE 35
+#define GENOME_CHANGES_MAX 6
+
 // A child of p1 (p2: a second parent for crossover, may be 0) with 1 or more
-// changes drawn by mix (0: genome_mix_default()), at most max_length
+// changes drawn by mix (0: genome_mix_default()), the number of changes by
+// GENOME_MORE, at most max_length
 // instructions. A drawn change that does not apply is drawn again, up to 16
 // times. Writes the names of the changes into ops (space separated, cut at
 // ops_n).
@@ -185,10 +192,13 @@ void genome_breed(genome *child, const genome *p1, const genome *p2, rng *r, uin
 // --no-spl, #185); 0 any.
 #define GENOME_SPL 11
 // genome_breed() where a change after which the warrior has an opcode of
-// `forbid` is undone and drawn again, as one that does not apply; forbid 0
-// is genome_breed(), the same numbers drawn.
+// `forbid` is undone and drawn again, as one that does not apply, and one
+// more change follows with the chance of `more` percent in place of
+// GENOME_MORE; forbid 0 and more GENOME_MORE is genome_breed(), the same
+// numbers drawn.
 void genome_breed_forbid(genome *child, const genome *p1, const genome *p2, rng *r, uint32_t core_size,
-                         uint32_t max_length, const genome_mix *mix, uint32_t forbid, char *ops, size_t ops_n);
+                         uint32_t max_length, const genome_mix *mix, uint32_t forbid, uint32_t more, char *ops,
+                         size_t ops_n);
 
 // Does the warrior of x have an instruction with an opcode of the mask ops?
 int genome_has_opcode(const genome *x, uint32_t ops);
