@@ -37,7 +37,7 @@ test('the defaults of a new run: the settings of gen-var16-rnd, generators, a pa
   assert.deepEqual([q.genome, q.panel, q.panelChoice, q.batch, q.survivors, fresh.panel.length, q.events], ['gen', 30, 'kinds', 128, 16, 30, 'brief']);
 });
 
-test('the defaults of islands: half exploit, half explore, every 5 batches a member drawn from an island drawn', { skip }, () => {
+test('the defaults of islands: half exploit, half explore (from a warrior only exploit), every 5 batches a member drawn from an island drawn', { skip }, () => {
   // islands: half exploit, half explore, every 5 batches a member drawn from an island drawn; --migrate 0 none
   run(join(tmp, 'def-isl'), [...rules, '--seed', '5', '--panel-choice', 'random', '--batch', '16', '--islands', '2', '--threads', '4', '--batches', '1']);
   const isl = events(join(tmp, 'def-isl'), 'islands.jsonl')[0];
@@ -45,4 +45,11 @@ test('the defaults of islands: half exploit, half explore, every 5 batches a mem
   assert.deepEqual([1, 2].map((i) => events(join(tmp, 'def-isl', `island-0${i}`))[0].params.screenMembers), [10, 80]);
   run(join(tmp, 'def-isl0'), [...rules, '--seed', '5', '--panel-choice', 'random', '--batch', '16', '--islands', '2', '--migrate', '0', '--threads', '4', '--batches', '1']);
   assert.equal(events(join(tmp, 'def-isl0'), 'islands.jsonl')[0].migrate, 0);
+  // from a warrior (--start) only the plain variant: the screen against 80 members lost there twice (#290)
+  const start = join(tmp, 'def-start-warriors');
+  mkdirSync(start, { recursive: true });
+  copyFileSync(join(root, 'warriors', 'dwarf.red'), join(start, 'dwarf.red'));
+  run(join(tmp, 'def-isl-start'), [...rules, '--seed', '5', '--panel-choice', 'random', '--batch', '16', '--islands', '2', '--start', start, '--threads', '4', '--batches', '1']);
+  assert.deepEqual(events(join(tmp, 'def-isl-start'), 'islands.jsonl')[0].variants, ['']);
+  assert.deepEqual([1, 2].map((i) => events(join(tmp, 'def-isl-start', `island-0${i}`))[0].params.screenMembers), [10, 10]);
 });
