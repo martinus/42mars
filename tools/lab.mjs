@@ -276,12 +276,6 @@ async function play(exp, state, run) {
   const out = openSync(`${dir}.log`, 'a');
   const command = cfg.idle ? ['chrt', '-i', '0', 'nice', '-n', '19', bin, ...args] : [bin, ...args];
   log(`${run.name} starts (${id}, ${bin.split('/').at(-1)})`);
-  // the last experiment of the queue: the next ones can be written while it plays
-  if (!state.low && !queue().some((q) => q !== id && q !== 'STOP' && !readState(q).final)) {
-    state.low = true;
-    writeState(id, state);
-    event(`low ${id}`);
-  }
   child = spawn(command[0], command.slice(1), { cwd, stdio: ['ignore', out, out] });
   const exit = new Promise((resolve) => {
     child.on('exit', (code, signal) => resolve(code ?? signal));
@@ -312,7 +306,7 @@ async function play(exp, state, run) {
       child.kill('SIGTERM');
     }
     writeState(id, state);
-    tick();
+    tick({ id, state });
   }
   closeSync(out);
   child = null;
@@ -399,10 +393,33 @@ function watchOutput(cfg) {
   return r.status === 0 ? r.stdout : null;
 }
 
+// The verdicts of experiments that wait for runs of somebody else ("reuse") while the queue plays another one
+// (skip): now, not when that run ends. Budgets and runs to play stay with next(), between runs.
+function settle(skip) {
+  for (const id of queue()) {
+    if (id === 'STOP') return;
+    const state = id === skip ? null : readState(id);
+    if (!state || state.final) continue;
+    const exp = readExperiment(join(LAB, 'experiments', `${id}.json`));
+    const v = judge(exp, load(exp, state));
+    if (v.state === 'done') finish(exp, state, v);
+  }
+}
+
 let lastWatch = 0, passStarted = 0;
-// What the queue does besides its runs, at every look: the watch, and a pass when events wait and none runs.
-function tick() {
+// What the queue does besides its runs, at every look: while a run plays (current: its experiment's id and state),
+// the verdicts that came in meanwhile and the event low; the watch, and a pass when events wait and none runs.
+function tick(current = null) {
   const cfg = config();
+  if (current) {
+    settle(current.id);
+    // the last experiment of the queue plays: the next ones can be written meanwhile
+    if (!current.state.low && !queue().some((q) => q !== current.id && q !== 'STOP' && !readState(q).final)) {
+      current.state.low = true;
+      writeState(current.id, current.state);
+      event(`low ${current.id}`);
+    }
+  }
   if (cfg.watch && Date.now() - lastWatch >= cfg.watchEvery * 1000 && !holder('pass.pid')) {
     lastWatch = Date.now();
     const now = watchOutput(cfg), file = join(LAB, 'watch.txt');
