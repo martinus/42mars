@@ -1,0 +1,17 @@
+{
+  "issue": 297,
+  "name": "screen-tiny",
+  "question": "From random code on the tiny hill, do runs whose 16 islands all screen against 80 members (--island-variant \"--screen-members 80 --screen-rounds 8\") end higher at batch 500 than runs with the default two variants, the odd islands plain and the even ones screened? In 290-plain-tiny the plain islands of the mix averaged 150.3 at batch 500, those of all-plain runs 147.8, and the screened islands of the mix 151.2: the screened islands seem to help the others through migration. The controls are reused: 290-plain-tiny-control-201 is the control of seed 201 played on 37a09ce, and 37a09ce replays tiny-own16-217 and tiny-own16-233.",
+  "bed": "tiny500",
+  "commit": "37a09ce",
+  "arms": [
+    { "name": "control", "options": "" },
+    { "name": "screen", "options": "--island-variant \"--screen-members 80 --screen-rounds 8\"" }
+  ],
+  "seeds": [201, 217, 233],
+  "reuse": {
+    "297-screen-tiny-control-201": "290-plain-tiny-control-201",
+    "297-screen-tiny-control-217": "tiny-own16-217",
+    "297-screen-tiny-control-233": "tiny-own16-233"
+  }
+}
