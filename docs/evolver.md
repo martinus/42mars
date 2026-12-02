@@ -1437,3 +1437,44 @@ Both seeds ran to batch 50, 7.4 hours together; the two sprints give +0.3 ± 1.5
 Scarlet Heron is Origami with a fourth `MOV` and other constants, 10 lines, found at batch 18 of a control island. At 147.5 it passes Iron Mole XIII (146.9) and is now the best of `warriors/evolved/94nop/` by the whole hill; it gains against papers, movers and scanners and loses 5.9 against stones.
 
 **Verdict: drop.** One more change with 50% instead of 35% moved the mean by +0.3 ± 1.5. `--more-changes` stays at 35 by default.
+
+## Plain islands from random code: `290-plain-tiny` (#290)
+
+2nd December 2026, a `tiny500` experiment of the lab (`experiments/290-plain-tiny.json`): from random code on the tiny hill, 16 islands, `--island-panels own --migrate 5 --migrate-to random`, to batch 500. The arm `plain` gives all 16 islands the plain variant (`--island-variant ""`); the control has the default two, the even islands screening against 80 members (`--screen-members 80 --screen-rounds 8`). From Origami that variant lost twice, and runs with `--start` have been plain by default since #294; this asks the same from random code. The control of seed 201 was played again on 37a09ce, those of seeds 217 and 233 are `tiny-own16-217` and `tiny-own16-233`.
+
+```sh
+node tools/lab.mjs verdict 290-plain-tiny
+```
+
+The rows of the scores of the rule (the reused controls go on to batch 2,000):
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control |
+|---|---|---|---|---|---|---|---|
+| seed 201 | 250 | control | 16 | 145.7 | 2.4 | 150.0 (Jittery Golem II, island 16) |  |
+| seed 201 | 250 | plain | 16 | 138.6 | 1.5 | 140.4 (Quirky Pangolin, island 10) | −7.1 |
+| seed 201 | 500 | control | 16 | 153.5 | 2.0 | 156.2 (best.red, island 11) |  |
+| seed 201 | 500 | plain | 16 | 147.9 | 2.3 | 152.5 (Fearless Cobra XIX, island 16) | −5.6 |
+| seed 217 | 250 | control | 16 | 132.1 | 6.9 | 142.0 (Unruly Drone III, island 13) |  |
+| seed 217 | 250 | plain | 16 | 138.6 | 6.2 | 143.7 (best.red, island 1) | +6.4 |
+| seed 217 | 500 | control | 16 | 148.1 | 3.2 | 152.1 (Icy Drone XXXV, island 5) |  |
+| seed 217 | 500 | plain | 16 | 146.6 | 2.3 | 150.0 (Rusty Wasp XXXIX, island 5) | −1.5 |
+| seed 233 | 250 | control | 16 | 138.6 | 2.5 | 144.4 (Golden Golem XII, island 11) |  |
+| seed 233 | 250 | plain | 16 | 134.7 | 3.0 | 138.8 (Wiry Wasp XIX, island 9) | −3.8 |
+| seed 233 | 500 | control | 16 | 150.7 | 3.4 | 153.0 (Glitchy Golem VI, island 4) |  |
+| seed 233 | 500 | plain | 16 | 148.9 | 5.4 | 153.8 (Stubborn Wasp LV, island 6) | −1.9 |
+
+`plain` against `control` at batch 500, 3 seeds: −3.0 ± 1.33, z = −2.26, ahead on none. 4.3 hours.
+
+- **The screened islands help their neighbours.** Inside a control run, the plain islands (odd) and the screened ones (even) end close at batch 500: 153.8 and 153.2 (seed 201), 147.6 and 148.5 (217), 149.6 and 151.8 (233). The plain islands of a mixed run average 150.3, those of an all-plain run 147.8. So the variant does not win by its own islands' scores; with `--migrate 5 --migrate-to random` what the screened islands find reaches the others.
+- **Both arms found the same design.** The top 3 of every island of seed 201 (both arms) and of seed 217's `plain` open with `SPL SPL` and fill the rest of the 20 lines with `MOV` through `<` and `{` operands, whatever kind `tools/style.js` gives them (scanner, stone, paper, mover). In seed 233's `plain` most islands put two to four lines (`ADD`, `SNE`, `JMZ`, `NOP`, ...) in front of the same block. No arm reached another design.
+- **The best warrior** is the control's best.red of seed 201, Clever Scorpion VIII (island 11, batch 500), 154.9 against the 429 benched by itself; the best of `warriors/evolved/tiny/`, Jolly Kobold XXXVI, has 170.7, so it is not added. By the kind of its opponents (`tools/tournament.mjs --bench`, then `tools/hill-kinds.mjs --bench`, points per 100 rounds):
+
+| warrior | paper (10) | mover (166) | scanner (80) | stone (133) | other | all |
+|---|---|---|---|---|---|---|
+| Clever Scorpion VIII (control, seed 201) | 125.3 | 131.1 | 192.4 | 144.4 | 216.8 | 154.5 |
+| Stubborn Wasp LV (`plain`, seed 233) | 127.1 | 132.0 | 189.0 | 138.9 | 212.9 | 152.2 |
+| Jolly Kobold XXXVI (`tiny-nospl16`) | 153.9 | 150.2 | 207.0 | 159.2 | 222.2 | 170.4 |
+
+Against Jolly Kobold XXXVI the gap is largest against movers (−19.1 on 166 of the 429, 7.4 points of the total), then stones (−14.8 on 133, 4.6 points).
+
+**Verdict: drop.** Runs from random code keep both variants by default; runs with `--start` stay plain (#294).
