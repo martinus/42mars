@@ -1508,7 +1508,7 @@ The rows of the scores of the rule (the reused controls go on to batch 2,000):
 
 - **The change is on every best line, but rarely.** The lines of the three best.red have 1 `random-loop` step of 110 (seed 201), 2 of 151 (217, both before batch 21) and 3 of 127 (233, the last at batch 73); a-operand and b-operand have 24 to 28 each.
 - **No new design.** The top 3 of every island are the design of the controls and of `290-plain-tiny`: `SPL` or `SPL SPL`, then `MOV` through `<`, `{`, `>` and `}` operands to the 20 lines (`run-report`'s "Designs on top"). The best.red of seeds 201 and 217 end with a jump back to the top of that block (`JMP $-18`, `SPL $-13`), which the controls' best.red lack, and score no more for it.
-- **The best warrior of the arm** is Crispy Kernel XXI (seed 201, island 1, batch 500), 151.2 against the 429 benched by itself. By the kind of its opponents, next to the experiment's best, the control's Clever Scorpion VIII (`290-plain-tiny`):
+- **The best warrior of the arm** is Crispy Kernel XXI (seed 201, island 1, batch 500), 151.2 against the 429 benched by itself; the best of `warriors/evolved/tiny/`, Jolly Kobold XXXVI, has 170.7, so it is not added. By the kind of its opponents, next to the experiment's best, the control's Clever Scorpion VIII (`290-plain-tiny`):
 
 | warrior | paper (10) | mover (166) | scanner (80) | stone (133) | other (47) | all |
 |---|---|---|---|---|---|---|
