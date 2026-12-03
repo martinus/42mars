@@ -1636,3 +1636,46 @@ The seeds are Origami (`warriors/origami.red`) with a second part, written from 
 - **The bar of 110 against papers is above Origami's own 106.4.** A seed built on Origami's paper cannot pass rule 1 without a part that wins against papers; none of these does.
 
 Verdict: **all four dropped** (rule 1). No sprint is run for them.
+
+## Islands with a panel of papers: `184-paper-panel` (#184)
+
+3rd December 2026, a sprint of the lab (`experiments/184-paper-panel.json`): 16 islands from Scarlet Heron, `--island-panels kinds --migrate 0`, to batch 50. The even islands have `--panel-kind paper` (#302): their panel is the 30 strongest papers of the pick's sample, all among its 62 strongest. The odd islands have the mixed panel `--island-panels own` gives them. #184 asks whether a panel of one kind pushes an island toward a counter to that kind.
+
+```sh
+node tools/lab.mjs verdict 184-paper-panel
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 184-paper-panel-561 | 25 | mixed | 8 | 146.6 | 1.1 | 148.0 (Vengeful Otter III, island 1) |  |  |  |
+| 184-paper-panel-561 | 25 | paper | 8 | 146.8 | 1.0 | 148.6 (Bouncy Otter VI, island 16) | +0.1 | 0.52 | +0.26 |
+| 184-paper-panel-561 | 50 | mixed | 8 | 146.1 | 2.5 | 148.0 (Brazen Mole VI, island 5) |  |  |  |
+| 184-paper-panel-561 | 50 | paper | 8 | 146.2 | 2.2 | 148.8 (Thorny Otter VII, island 16) | +0.1 | 1.17 | +0.08 |
+| 184-paper-panel-562 | 25 | mixed | 8 | 147.0 | 0.6 | 147.7 (Undying Raccoon II, island 1) |  |  |  |
+| 184-paper-panel-562 | 25 | paper | 8 | 146.1 | 3.0 | 148.6 (Plucky Crab II, island 16) | −0.9 | 1.08 | −0.84 |
+| 184-paper-panel-562 | 50 | mixed | 8 | 147.2 | 0.9 | 148.8 (Thorny Vulture IV, island 3) |  |  |  |
+| 184-paper-panel-562 | 50 | paper | 8 | 147.0 | 2.1 | 150.3 (Lucky Werewolf V, island 12) | −0.2 | 0.80 | −0.25 |
+
+Both seeds ran to batch 50, 7.3 hours together; the two sprints give −0.1 ± 0.71 (z = −0.07).
+
+- **The tuning moved, the total did not.** The `best.red` of all 32 islands against the 1,107 (`tools/tournament.mjs --bench`, then `tools/hill-kinds.mjs --bench`), the mean of each arm by the kind of the opponent, 16 warriors each:
+
+  | arm | paper | mover | scanner | stone | other | all |
+  |---|---|---|---|---|---|---|
+  | mixed | 117.6 | 166.9 | 137.2 | 157.8 | 269.7 | 146.4 |
+  | paper | 122.3 | 173.0 | 130.9 | 154.0 | 273.4 | 146.4 |
+  | paper − mixed | +4.7 ± 1.1 | +6.1 ± 1.0 | −6.3 ± 1.7 | −3.7 ± 1.2 | +3.7 ± 0.8 | −0.0 ± 0.7 |
+
+  The papers of the panel bought points against papers and movers, paid for with almost as many against scanners and stones. As with `--nemesis-every`, a panel of one kind changed the tuning against that kind and not the structure.
+- **Every island stayed a paper.** All 96 warriors of the islands' top 3 are papers in both seeds, most of them Scarlet Heron's `SPL SPL SPL SPL MOV MOV MOV MOV JMP DAT` with a few more lines. No island of either arm found a scan or a stone.
+- **The best warrior by the kind of its opponents**, Lucky Werewolf V (seed 562, paper arm, island 12, batch 50) benched by itself, next to the best island of the mixed arm:
+
+| warrior | paper | mover | scanner | stone | other | all |
+|---|---|---|---|---|---|---|
+| Lucky Werewolf V (paper, seed 562, best.red) | 131.0 | 179.6 | 129.1 | 155.8 | 278.9 | 150.4 |
+| Salty Vulture IV (mixed, seed 562, island 3) | 119.2 | 168.3 | 141.6 | 161.3 | 274.9 | 149.3 |
+| Scarlet Heron (the start) | 118.6 | 168.3 | 138.1 | 158.5 | 271.8 | 147.5 |
+
+At 150.4 it is below Unruly Bumblebee (152.3), the best of `warriors/evolved/94nop/`, so it is not added. The two are the same trade as the arms: 12 more points against papers, or 3 more against scanners and stones.
+
+**Verdict: drop.** A panel of papers moved the mean by −0.1 ± 0.7. `--panel-kind` stays off by default. Not measured: the other kinds, and migration from the paper islands to the mixed ones (#184 asks Martin).
