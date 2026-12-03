@@ -88,6 +88,7 @@ typedef struct {
   uint32_t optimize_moves;  // --optimize-moves: the bits of MOVE_* that --optimize tries, 0 constants only
   double ladder_above;      // --ladder-above T: a panel warrior is beaten when the median of the members' points against it is T or more
   uint32_t more_changes;    // --more-changes P: the chance in percent of one more change after each change of a child (#275)
+  int panel_kind;           // --panel-kind K: with --island-panels kinds, a panel of the strongest warriors of that kind (KIND_*), 0 of every kind (#184)
 } params;
 
 enum { PARENTS_VALUE, PARENTS_DUEL }; // 2 was --parents yield, removed in #271: a state with it is refused
@@ -429,6 +430,11 @@ void load_starts(run *r);
 void load_list(run *r, warrior **list, uint32_t *n, char **names, uint32_t count, int kind, uint64_t first_id);
 void pick_panel(run *r, char **names, uint32_t count);
 void event_pick(run *r);
+// --panel-kind: the kinds of style a panel may be of alone, by their short
+// names: paper, imp, scanner, stone. The kind (KIND_*), 0 for a name that is
+// none of them.
+int panel_kind_parse(const char *name);
+const char *panel_kind_name(int kind);
 
 // The round robin of a panel pick: the sample's points against each other,
 // each one's average, the strongest first, the candidates and (kinds) their
@@ -440,7 +446,9 @@ typedef struct {
   uint32_t *order;
   int *kind;
 } pick_table;
-void pick_play(run *r, char **names, uint32_t count, pick_table *out);
+// all_kinds: the kind of every warrior of the sample, not only of the
+// candidates (--panel-kind).
+void pick_play(run *r, char **names, uint32_t count, int all_kinds, pick_table *out);
 void pick_free(pick_table *t);
 uint32_t pick_choose(run *r, const pick_table *t, char **names, const uint8_t *allowed, uint32_t *picked);
 // --ladder (#247)
