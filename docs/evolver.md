@@ -1637,6 +1637,21 @@ The seeds are Origami (`warriors/origami.red`) with a second part, written from 
 
 Verdict: **all four dropped** (rule 1). No sprint is run for them.
 
+**A part that wins against papers: Sickle** (`warriors/sickle.red`, 3rd December 2026). The four seeds left one open way: a second part that beats papers rather than tying them. The textbook counter to a paper is a scanner whose bombs stall it, so Sickle compares two cells 4000 apart on a grid of 20 cells, lays `SPL 0` on 13 cells at each pair that differs, and after one lap fills the core with `SPL 0` and then clears it with `DAT` again and again. Written from the draft and Seeker, about 60 variants benched alone (each a few seconds):
+
+| warrior | paper | mover | scanner | stone | all |
+|---|---|---|---|---|---|
+| Sickle | 85.5 | 113.5 | 132.1 | 124.3 | 114.7 |
+| Origami | 106.4 | 149.6 | 129.5 | 147.3 | 134.9 |
+| Seeker | 4.1 | 31.4 | 103.6 | 81.1 | 55.3 |
+
+- **The scan is where the points are.** The same code with a lap of 1 step scores 61.9, of 50 steps 84.2, of 199 (one lap of the grid) 113.5. Two laps on a grid of 40 cells, which needs 8 more lines, score 106.7; four laps 105.3.
+- **The carpet comes next**: 1 cell per pair 82.5, 3 cells 96.8, 8 cells 111.0, 12 or 13 cells 113.5 to 113.9. The scan step does not matter (3260, 3140, 2980, 1820, 2220: within a point).
+- **The grid keeps the scan off its own code.** Its only point inside the code is its start, which the scan reaches only at step 400. The first version counted only the steps without a find, so a scan with many finds ran past the end of its lap and stalled itself (52.9).
+- **Against papers it is still 21 points below Origami.** Sickle is twice Seeker, and 3 points ahead of Origami against scanners, but a scanner that stalls papers one pair at a time does not outrun a paper that copies itself. It does not pass rule 1 (114.7 overall, 85.5 against papers), so it is no seed for a sprint either; it is a sample warrior.
+
+With that, step 1 has no candidate left. Step 4, a change that takes a block from a warrior of another kind, would search for the combination the hand-written seeds did not find.
+
 ## Islands with a panel of papers: `184-paper-panel` (#184)
 
 3rd December 2026, a sprint of the lab (`experiments/184-paper-panel.json`): 16 islands from Scarlet Heron, `--island-panels kinds --migrate 0`, to batch 50. The even islands have `--panel-kind paper` (#302): their panel is the 30 strongest papers of the pick's sample, all among its 62 strongest. The odd islands have the mixed panel `--island-panels own` gives them. #184 asks whether a panel of one kind pushes an island toward a counter to that kind.
