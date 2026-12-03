@@ -77,7 +77,8 @@ static void usage(void) {
           "         [--survivors-by strength|pushoff] [--replace-parent] [--events brief|full]\n"
           "         [--ladder [--ladder-every 10] [--ladder-above 200]] [--changes-learn [--learn-every 20] [--learn-window 100]]\n"
           "         [--islands N [--select-after B [--keep K]] [--score-rounds R] [--score-designs 3]\n"
-          "           [--migrate M [--migrate-pick best|random] [--migrate-to all|random]] [--island-variant \"options\" ...] [--island-panels shared|own] [--explorers K]\n"
+          "           [--migrate M [--migrate-pick best|random] [--migrate-to all|random]] [--island-variant \"options\" ...] [--island-panels shared|own|kinds] [--explorers K]\n"
+          "           [--panel-kind paper|imp|scanner|stone|all (with --island-panels kinds, in an --island-variant)]\n"
           "           [--groups K [--group-every 10] [--group-slots panel/3] [--group-hall slots/2]]]\n"
           "         [--size 8000] [--cycles 80000] [--processes 8000] [--length 100] [--distance 100]\n"
           "         [--threads N] [--batches N] [--seconds S]\n"
@@ -155,7 +156,7 @@ typedef struct {
   uint32_t islands_designs;                                         // --score-designs
   uint32_t islands_migrate_every;                                   // --migrate
   uint32_t migrate_random, migrate_next, pick_given, to_given;      // --migrate-pick, --migrate-to
-  int own_panels;                                                   // --island-panels own
+  int own_panels;                                                   // --island-panels: 0 shared, 1 own, 2 kinds (own, and --panel-kind is heeded)
   uint32_t explorers;                                               // --explorers
   uint32_t groups, group_every, group_slots, group_hall;            // --groups, --group-every, --group-slots, --group-hall (#183)
   int group_option;                                                 // one of the last three given
@@ -289,8 +290,12 @@ static int option_text(cli *c, const char *a, const char *v, double d, int *rc) 
   } else if (!strcmp(a, "--island-panels")) {
     if (!strcmp(v, "shared")) c->own_panels = 0;
     else if (!strcmp(v, "own")) c->own_panels = 1;
+    else if (!strcmp(v, "kinds")) c->own_panels = 2;
     else usage();
     c->islands_option = 1;
+  } else if (!strcmp(a, "--panel-kind")) {
+    if (strcmp(v, "all") && !panel_kind_parse(v)) usage();
+    p->panel_kind = panel_kind_parse(v);
   } else if (!strcmp(a, "--island-variant")) {
     if (c->variant_n >= ISLANDS_MAX) usage();
     c->variant[c->variant_n++] = v;
@@ -582,10 +587,11 @@ static int new_islands(int argc, char **argv, cli *c, const params *p, uint32_t 
     return 2;
   }
   if (c->own_panels && (islands_n < 2 || p->panel_files[0] || p->panel_random == PANEL_RANDOM)) {
-    fprintf(stderr, "42evolve: --island-panels own with 2 islands or more, a panel that is picked (--panel-choice picked or kinds), not --panel-files\n");
+    fprintf(stderr, "42evolve: --island-panels %s with 2 islands or more, a panel that is picked (--panel-choice picked or kinds), not --panel-files\n",
+            c->own_panels == 2 ? "kinds" : "own");
     return 2;
   }
-  if (p->ladder && (!c->own_panels || c->groups)) { // each island climbs through candidates of its own; the foe slots of --groups change by themselves
+  if (p->ladder && (c->own_panels != 1 || c->groups)) { // each island climbs through candidates of its own; the foe slots of --groups change by themselves
     fprintf(stderr, "42evolve: --ladder with --islands needs --island-panels own, and does not go with --groups\n");
     return 2;
   }
@@ -629,6 +635,11 @@ static int new_islands(int argc, char **argv, cli *c, const params *p, uint32_t 
     const int rc = island_variants(argc, argv, c, variants);
     if (rc) return rc;
   }
+  for (uint32_t k = 0; k <= c->variant_n; k++) // the variants, and the command line (one island has none)
+    if ((k < c->variant_n ? variants[k].panel_kind : p->panel_kind) && c->own_panels != 2) {
+      fprintf(stderr, "42evolve: --panel-kind with --island-panels kinds\n");
+      return 2;
+    }
   // new runs of islands: every 5 batches a member drawn from an island drawn (gen-var16-rnd); --migrate 0: none
   if (!c->migrate_given && islands_n >= 2) islands_migrate_every = 5;
   if (c->explorers && !islands_migrate_every) {
@@ -742,6 +753,10 @@ int main(int argc, char **argv) {
     // islands with variants say it per variant (island_variants())
     if (c.pushoff_fallback && !c.variant_n && islands_n < 2) fprintf(stderr, "42evolve: " PUSHOFF_FALLBACK "\n", c.pushoff_fallback);
     r.p = c.p;
+    if (r.p.panel_kind && !islands_n) {
+      fprintf(stderr, "42evolve: --panel-kind with --islands and --island-panels kinds\n");
+      return 2;
+    }
     if (islands_n) return new_islands(argc, argv, &c, &r.p, threads);
     if (run_new(&r, threads, optimize_file != 0) != 0) return 1;
   }

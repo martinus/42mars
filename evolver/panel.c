@@ -213,6 +213,23 @@ void load_list(run *r, warrior **list, uint32_t *n, char **names, uint32_t count
 
 // ---------------------------------------------------------------- the panel, picked
 
+static const struct {
+  const char *name;
+  int kind;
+} panel_kinds[] = {{"paper", KIND_PAPER}, {"imp", KIND_MOVES}, {"scanner", KIND_SCANNER}, {"stone", KIND_THROWS}};
+
+int panel_kind_parse(const char *name) {
+  for (size_t i = 0; i < sizeof panel_kinds / sizeof *panel_kinds; i++)
+    if (!strcmp(name, panel_kinds[i].name)) return panel_kinds[i].kind;
+  return 0;
+}
+
+const char *panel_kind_name(int kind) {
+  for (size_t i = 0; i < sizeof panel_kinds / sizeof *panel_kinds; i++)
+    if (panel_kinds[i].kind == kind) return panel_kinds[i].name;
+  return "?";
+}
+
 // --panel-choice picked (the default): the panel is strong and diverse
 // warriors of the folder, picked as for the best run of E5. PICK_SAMPLE
 // warriors of the folder (the first of the order drawn with the seed) play a
@@ -247,7 +264,7 @@ static int pick_style(run *r, m42_ctx *m, const m42_watch *wa, warrior **w, uint
   return style_kind(&st);
 }
 
-void pick_play(run *r, char **names, uint32_t count, pick_table *out) {
+void pick_play(run *r, char **names, uint32_t count, int all_kinds, pick_table *out) {
   const uint32_t sample = r->p.pick_sample ? r->p.pick_sample : PICK_SAMPLE;
   const uint32_t n = count < sample ? count : sample, want = r->p.panel < n ? r->p.panel : n;
   warrior **w = xmalloc(n * sizeof *w);
@@ -295,7 +312,7 @@ void pick_play(run *r, char **names, uint32_t count, pick_table *out) {
   if (nc < want) nc = want;
   int *kind = xmalloc(n * sizeof *kind);
   for (uint32_t i = 0; i < n; i++) kind[i] = -1;
-  if (kinds) {
+  if (kinds || all_kinds) {
     int st;
     m42_ctx *m = m42_new(&r->p.rules, &st);
     const size_t wsize = m ? m42_watch_size(&r->p.rules) : 0;
@@ -305,7 +322,7 @@ void pick_play(run *r, char **names, uint32_t count, pick_table *out) {
       fprintf(stderr, "42evolve: no engine with a watch for the style: %s\n", m42_status_text(st));
       exit(1);
     }
-    for (uint32_t i = 0; i < nc; i++) kind[order[i]] = pick_style(r, m, wa, w, n, order[i]);
+    for (uint32_t i = 0; i < (all_kinds ? n : nc); i++) kind[order[i]] = pick_style(r, m, wa, w, n, order[i]);
     m42_free(m);
     free(mem);
   }
@@ -383,7 +400,7 @@ void pick_panel(run *r, char **names, uint32_t count) {
   const int ladder = r->p.ladder;
   if (ladder && ladder_holdout(r, count) != 0) exit(2);
   pick_table t;
-  pick_play(r, names, count, &t);
+  pick_play(r, names, count, 0, &t);
   uint32_t *picked = xmalloc((t.want ? t.want : 1) * sizeof *picked);
   uint8_t *start = 0; // --ladder: the panel from the weakest third of the candidates
   if (ladder) {

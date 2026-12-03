@@ -584,12 +584,21 @@ static void islands_close(islands *I) {
 // and the island), chosen as pick_panel() chooses; its event `pick` says
 // which. The holdout is the same for all: the first warriors of the shuffled
 // folder in no island's panel, so that the islands' holdout scores compare.
+// --island-panels kinds (#184): the same, except for an island with
+// --panel-kind K, whose panel is the strongest warriors of kind K in the
+// whole sample (by their average in the round robin), the same for every
+// island of that kind. An island without --panel-kind gets the panel it
+// would get with own.
 static int island_panels(islands *I, run *root, const params *base) {
   uint32_t count;
   char **names = opponent_files(root, &count);
   if (base->ladder && ladder_holdout(root, count) != 0) exit(2); // as pick_panel() for a run
+  int any_kind = 0;
+  for (uint32_t i = 0; i < I->n; i++) any_kind |= I->is[i]->p.panel_kind != 0;
   pick_table t;
-  pick_play(root, names, count, &t);
+  pick_play(root, names, count, any_kind, &t);
+  pick_table all = t; // an island of one kind: its candidates are the whole sample
+  all.nc = t.n;
   uint8_t *in_panel = calloc(count, 1), *allowed = xmalloc(t.n), *start = xmalloc(t.n ? t.n : 1);
   uint32_t *cand = xmalloc(t.nc * sizeof *cand), *picked = xmalloc((t.want ? t.want : 1) * sizeof *picked);
   char **chosen = xmalloc((t.want ? t.want : 1) * sizeof *chosen);
@@ -609,9 +618,23 @@ static int island_panels(islands *I, run *root, const params *base) {
       cand[j - 1] = cand[k], cand[k] = x;
     }
     memset(allowed, 0, t.n);
-    for (uint32_t j = 0; j < half; j++) allowed[cand[j]] = 1;
+    const int kind = r->p.panel_kind;
+    if (kind) { // the strongest of its kind
+      uint32_t have = 0;
+      for (uint32_t j = 0; j < t.n; j++) have += t.kind[j] == kind;
+      if (have < t.want) {
+        fprintf(stderr, "42evolve: --panel-kind %s: %u warriors of that kind in the sample of %u for a panel of %u: a larger --pick-sample or a smaller --panel\n",
+                panel_kind_name(kind), have, t.n, t.want);
+        rc = 1;
+        break;
+      }
+      for (uint32_t j = 0, k = 0; j < t.n && k < t.want; j++)
+        if (t.kind[t.order[j]] == kind) allowed[t.order[j]] = 1, k++;
+    } else {
+      for (uint32_t j = 0; j < half; j++) allowed[cand[j]] = 1;
+    }
     if (base->ladder) ladder_allowed(&t, allowed, start); // --ladder: from the weakest third of the island's half
-    const uint32_t np = pick_choose(r, &t, names, base->ladder ? start : allowed, picked);
+    const uint32_t np = pick_choose(r, kind ? &all : &t, names, base->ladder ? start : allowed, picked);
     if (base->ladder) ladder_set(r, &t, names, allowed, picked, np);
     if (np < t.want) fprintf(stderr, "42evolve: island %u: a panel of %u warriors, not %u (too few candidates of the kinds)\n", i + 1, np, t.want);
     for (uint32_t j = 0; j < np; j++) chosen[j] = names[picked[j]], in_panel[picked[j]] = 1;
@@ -688,7 +711,7 @@ int islands_new(const params *base, const params *variant, const char *const *va
   json_str(root->events, base->opponents, 0);
   fputs(",\"panel\":", root->events);
   json_str(root->events, p.panel_files, 0);
-  fprintf(root->events, ",\"islandPanels\":\"%s\",\"explorers\":%u,\"scoreDesigns\":%u", own_panels ? "own" : "shared", explorers,
+  fprintf(root->events, ",\"islandPanels\":\"%s\",\"explorers\":%u,\"scoreDesigns\":%u", own_panels == 2 ? "kinds" : own_panels ? "own" : "shared", explorers,
           designs);
   if (I.groups) fprintf(root->events, ",\"groups\":%u,\"groupEvery\":%u,\"groupSlots\":%u,\"groupHall\":%u", I.groups, I.group_every, I.group_slots, I.group_hall);
   fputs(",\"variants\":[", root->events);
