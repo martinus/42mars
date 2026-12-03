@@ -4,7 +4,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +35,8 @@ function wholeMatches(t, rounds) {
 
 test('tournament: every pairing plays all rounds, as one runMatch() of the whole match', () => {
   const t = run(5, 'whole');
-  assert.equal(t.pairs.length, 10); // 5 sample warriors
+  const n = readdirSync(join(root, 'warriors')).filter((f) => f.endsWith('.red')).length;
+  assert.equal(t.pairs.length, (n * (n - 1)) / 2); // the sample warriors
   for (const [a, b] of pairings(t)) {
     assert.equal(a[0] + a[1] + a[2], 20);
     assert.deepEqual([a[0], a[1], a[2]], [b[1], b[0], b[2]]);
@@ -202,14 +203,15 @@ test('tournament: --bench plays one warrior against each of the set, like its ro
   const rr = JSON.parse(readFileSync(rrFile, 'utf8'));
   const bench = JSON.parse(readFileSync(benchFile, 'utf8'));
   const row = rr.pairs.map((p, k) => [p, rr.results[k]]).filter(([p]) => p.a === 0);
-  assert.equal(bench.pairs.length, 5); // the 5 sample warriors, Seeker included
+  const n = readdirSync(join(root, 'warriors')).filter((f) => f.endsWith('.red')).length;
+  assert.equal(bench.pairs.length, n); // the sample warriors, Seeker included
   assert.deepEqual(bench.pairs, row.map(([p]) => p));
   assert.deepEqual(bench.results, row.map(([, r]) => r));
   const scores = bench.opponents.map((o) => o.score);
   assert.deepEqual(scores, [...scores].sort((x, y) => x - y), 'worst opponent first');
   const sum = bench.results.reduce((s, r) => s + 3 * r.a[0] + r.a[2], 0);
   assert.equal(bench.total.score, sum);
-  assert.match(text, new RegExp(`^total +${((100 * sum) / (20 * 5)).toFixed(1)} `, 'm'));
+  assert.match(text, new RegExp(`^total +${((100 * sum) / (20 * n)).toFixed(1)} `, 'm'));
 });
 
 test('tournament: --help prints the usage, an unknown option is refused instead of read as a file', () => {
