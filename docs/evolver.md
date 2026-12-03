@@ -1558,3 +1558,26 @@ The rows of the scores of the rule (the reused controls go on to batch 2,000):
 It is ahead against stones (+10.1 on 133, 3.1 points of the total) and behind against movers (−9.0 on 166, 3.4 points); against the rest it is a little behind.
 
 **Verdict: drop.** Runs from random code keep the default mix. With `290-plain-tiny` (all plain: −3.0 ± 1.33) neither half alone beat the mix, though all-screened missed z ≤ −2, the mark the issue set for saying so.
+
+## Seeds of our own with two parts (#281, step 1)
+
+3rd December 2026. #281 proposed to write seeds with the structure of the hill's best kinds (a paper with imps, a paper with a stone, a quick scan in front of a paper, a stone with imps) and let the evolver tune them. Its rule 1, set before: a seed below 120 against the 1,107 or below 110 against papers is rewritten once, and dropped when it is still below. All four are dropped.
+
+The seeds are Origami (`warriors/origami.red`) with a second part, written from the ICWS'94 draft and our own warriors (Lantern's stone, Seeker's scan); the sources are in the comment on #281. Points per 100 rounds against the 1,107 of `warriors/koenigstuhl/94nop` (`tools/tournament.mjs --bench`, `tools/hill-kinds.mjs --bench`), the rewrite:
+
+| seed | second part | first version | rewrite | paper | mover | scanner | stone |
+|---|---|---|---|---|---|---|---|
+| Origami | none | | 134.9 | 106.4 | 149.6 | 129.5 | 147.3 |
+| Pinwheel | an imp ring of 7, step 1143 | 128.2 | 132.6 | 104.4 | 149.0 | 126.7 | 143.9 |
+| Paperweight | a stone, `DAT` bombs with step 3364 | 130.4 | 133.7 | 105.4 | 149.3 | 127.7 | 146.1 |
+| Lookout | Seeker's scan for 100 steps, then the paper | 131.4 | 132.5 | 98.6 | 142.8 | 138.6 | 145.9 |
+| Millstone | a stone and an imp ring, no paper | 72.1 | 79.3 | 53.7 | 89.0 | 78.7 | 91.7 |
+| Pinwheel's lines, the ring never started | | | 132.9 | 105.2 | 148.6 | 125.9 | 145.0 |
+
+- **No second part adds points; the lines cost them.** Pinwheel with its ring scores 132.6, with the same lines and the ring never started 132.9: the ring itself is worth nothing measurable, its 15 lines cost 2 points. The first versions had the second part behind the paper and lost 3 to 7 points more: Origami's silk copies the lines after its bomb, so they changed what every copy carries.
+- **The quick scan trades papers for scanners**: +9.1 against scanners, −7.8 against papers, as the paper starts about 400 cycles later.
+- **Origami's bomb is an anti-imp bomb**: `DAT >2667, >5334` decrements cells 2667 apart, the step of a ring of 3. Pinwheel's first ring had that step; the rewrite uses 7 points of 1143.
+- **A ring of 7 needs its processes in order**: eight processes in lockstep (`SPL 1` three times) take the next entry of a table of jumps (`JMP >tp`), so the seven imps take their first step in one round.
+- **The bar of 110 against papers is above Origami's own 106.4.** A seed built on Origami's paper cannot pass rule 1 without a part that wins against papers; none of these does.
+
+Verdict: **all four dropped** (rule 1). No sprint is run for them.
