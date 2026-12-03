@@ -1518,3 +1518,43 @@ The rows of the scores of the rule (the reused controls go on to batch 2,000):
 It loses its points against scanners (−12.2 on 80) and the rest (−17.2 on 47); against movers and stones it is level.
 
 **Verdict: drop.** `random-loop` stays off by default; with the sprint from Origami (−1.2 ± 1.3) it lost from a warrior and from random code.
+
+## All islands screened from random code: `297-screen-tiny` (#297)
+
+3rd December 2026, a `tiny500` experiment of the lab (`experiments/297-screen-tiny.json`): from random code on the tiny hill, 16 islands, `--island-panels own --migrate 5 --migrate-to random`, to batch 500. The arm `screen` screens all 16 islands against 80 members (`--island-variant "--screen-members 80 --screen-rounds 8"`); the control has the default two variants, the odd islands plain and the even ones screened. In the controls of `290-plain-tiny` the plain islands of the mix scored about 2.5 points more than those of all-plain runs, so the screened islands seemed to help the others through migration. The controls are reused: `290-plain-tiny-control-201` (played on 37a09ce), `tiny-own16-217` and `tiny-own16-233`.
+
+```sh
+node tools/lab.mjs verdict 297-screen-tiny
+```
+
+The rows of the scores of the rule (the reused controls go on to batch 2,000):
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control |
+|---|---|---|---|---|---|---|---|
+| seed 201 | 250 | control | 16 | 145.7 | 2.4 | 150.0 (Jittery Golem II, island 16) |  |
+| seed 201 | 250 | screen | 16 | 130.6 | 2.9 | 136.2 (Zany Panther, island 16) | −15.0 |
+| seed 201 | 500 | control | 16 | 153.5 | 2.0 | 156.2 (best.red, island 11) |  |
+| seed 201 | 500 | screen | 16 | 134.3 | 2.9 | 137.0 (Lazy Sloth III, island 4) | −19.2 |
+| seed 217 | 250 | control | 16 | 132.1 | 6.9 | 142.0 (Unruly Drone III, island 13) |  |
+| seed 217 | 250 | screen | 16 | 145.2 | 1.9 | 147.0 (Feral Scanner, island 5) | +13.1 |
+| seed 217 | 500 | control | 16 | 148.1 | 3.2 | 152.1 (Icy Drone XXXV, island 5) |  |
+| seed 217 | 500 | screen | 16 | 151.9 | 1.7 | 154.1 (Molten Minotaur, island 13) | +3.9 |
+| seed 233 | 250 | control | 16 | 138.6 | 2.5 | 144.4 (Golden Golem XII, island 11) |  |
+| seed 233 | 250 | screen | 16 | 131.7 | 3.7 | 135.1 (Bouncy Heron, island 7) | −6.9 |
+| seed 233 | 500 | control | 16 | 150.7 | 3.4 | 153.0 (Glitchy Golem VI, island 4) |  |
+| seed 233 | 500 | screen | 16 | 136.0 | 3.9 | 141.3 (best.red, island 15) | −14.7 |
+
+`screen` against `control` at batch 500, 3 seeds: −10.0 ± 7.05, z = −1.42, ahead on 1 of 3. 2.7 hours.
+
+- **Two seeds stalled, one did not.** The runs of seeds 201 and 233 gained only 3.7 and 4.3 points from batch 250 to 500; their best member against the panel had 114.0 and 117.0 at batch 500, the controls' 134.0 and 133.8. Seed 217 went the other way: ahead at both batches, and the best island mean of the six runs.
+- **The stalled runs kept changing their top.** 45 and 35 of the 48 warriors on top of the islands belong to different families (the controls: 29, 27 and 24), and seed 233's leaders are of 5 kinds. Seed 217 settled on one design: 41 of the 48 are the same `SPL SPL` then `MOV` scanner on 14 islands, 44 families but one kind (`run-report`'s "Designs on top").
+- **The best warrior of the arm** is Molten Minotaur (seed 217, island 13, batch 500), 153.0 against the 429 benched by itself; Jolly Kobold XXXVI, the best of `warriors/evolved/tiny/`, has 170.7, so it is not added. By the kind of its opponents, next to the control's Clever Scorpion VIII (`290-plain-tiny`, 154.9 by itself) (`tools/tournament.mjs --bench` with the tiny rules, then `tools/hill-kinds.mjs --bench`, points per 100 rounds):
+
+| warrior | paper (10) | mover (166) | scanner (80) | stone (133) | other (47) | all |
+|---|---|---|---|---|---|---|
+| Clever Scorpion VIII (control, seed 201) | 125.3 | 131.1 | 192.4 | 144.4 | 216.8 | 154.5 |
+| Molten Minotaur (`screen`, seed 217) | 112.8 | 122.1 | 188.2 | 154.5 | 212.7 | 152.7 |
+
+It is ahead against stones (+10.1 on 133, 3.1 points of the total) and behind against movers (−9.0 on 166, 3.4 points); against the rest it is a little behind.
+
+**Verdict: drop.** Runs from random code keep the default mix. With `290-plain-tiny` (all plain: −3.0 ± 1.33) neither half alone beat the mix, though all-screened missed z ≤ −2, the mark the issue set for saying so.
