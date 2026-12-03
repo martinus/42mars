@@ -1301,6 +1301,60 @@ The arm was 1.33 below the control per island, with a standard error of 2.35, an
 
 **Verdict** (Martin, 30th November 2026): below the control, so the weights stay fixed. There is no '94 run, and `--changes-learn` stays as an option. A success of "stayed in the list" rewards the changes that tune the design on top. A change that starts a better design rarely stays in one step (#275), so no weights learned from that signal can favour it.
 
+## Repairing a damaged paper: `origami275-k0` to `k2` (#275)
+
+30th November to 1st December 2026. Can evolution climb back to a paper it was knocked off by k random changes? Origami (`warriors/origami.red`, 134.9 against the 1,107; 106.4 against papers, 149.6 movers, 129.5 scanners, 147.3 stones) was damaged by `42spectrum --damage k --write` (#276): 16 copies per k, each 20 or more points below Origami against a panel of 40. Each island of a run started from its own copy: the command of the baseline (#196) with `--start origami275/k<k> --migrate 0 --seed 501`, binary 377f158, the two default island variants. Recovered: the island's best (of best.red and the 3 best by panel average) scores 132.9 or more against the 1,107 and is a paper by style. The runs followed one another as the rule needed them and stopped when a count was settled (k = 4 was dropped, k = 3 did not run).
+
+| k | start copies against the 1,107 (median) | recovered at batch 100 | left the paper | Origami again | best island | mean of the islands' best |
+|---|---|---|---|---|---|---|
+| 0 | 134.9 (Origami) | 16 of 16 | 0 | | 147.6 (148.3 at batch 200) | 142.0 |
+| 1 | 36.0 to 109.8 (59) | 13 of 16 | 0 | 2 | 146.9 (Iron Mole XIII) | 135.1 |
+| 2 | 1.0 to 110.6 (49) | **8 of 16** | 4 (a scanner, 3 stones with a clear) | 1 | 152.3 (Unruly Bumblebee) | 121.8 |
+
+Most start copies were no paper any more: a single change mostly breaks the copy loop or the `SPL`s, and what is left runs as an imp. Verdict: **rule 1**, the changes cross a gap of 2. Its follow-up, more changes per child, lost as a sprint (`275-more-changes`, below), and so did a damaged start against an intact one (`275-damaged`, below).
+
+**One step or several.** The line of each recovered island's best at batch 100 back to its start copy (first parents, from the islands' `enter` events), every step benched against the 1,107 at 20 rounds (about ±3), the start copy, the largest step and the first step at the bar again at 100 rounds. "Share" is how much of the gap from the start copy to the bar the largest step closed:
+
+| island | start copy | largest step: batch, changes | its score | share | at the bar from batch | score | Origami again |
+|---|---|---|---|---|---|---|---|
+| k = 1, island 1 | 46.0 | 0, `duplicate` | 46.0 to 106.3 | 69% | 70 (32 steps) | 134.3 |  |
+| k = 1, island 3 | 56.0 | 1, `delete` | 85.2 to 127.2 | 55% | 3 (3 steps) | 134.9 | yes, batch 3 |
+| k = 1, island 4 | 81.3 | 0, `b-operand duplicate` | 81.3 to 125.6 | 86% | 16 (10 steps) | 134.2 |  |
+| k = 1, island 5 | 82.2 | 0, `crossover-insert` | 82.2 to 126.7 | 88% | 35 (9 steps) | 135.6 |  |
+| k = 1, island 6 | 53.6 | 0, `delete` | 53.6 to 118.1 | 81% | 99 (38 steps) | 136.3 |  |
+| k = 1, island 8 | 49.3 | 4, `crossover-insert crossover-replace` | 78.6 to 128.2 | 59% | 85 (20 steps) | 135.6 |  |
+| k = 1, island 9 | 45.6 | 0, `b-operand move` | 45.6 to 103.8 | 67% | 30 (9 steps) | 139.6 |  |
+| k = 1, island 10 | 109.8 | 98, `count` | 121.9 to 144.6 | 98% | 98 (25 steps) | 144.6 |  |
+| k = 1, island 11 | 76.2 | 2, `b-operand duplicate modifier` | 85.2 to 125.8 | 72% | 10 (9 steps) | 137.4 |  |
+| k = 1, island 12 | 89.4 | 0, `delete` | 89.4 to 134.9 | 105% | 0 (1 steps) | 134.9 | yes, batch 0 |
+| k = 1, island 13 | 60.7 | 0, `crossover-replace` | 60.7 to 90.0 | 41% | 51 (28 steps) | 133.0 |  |
+| k = 1, island 14 | 48.0 | 1, `opcode move` | 52.9 to 120.9 | 80% | 22 (11 steps) | 135.7 |  |
+| k = 1, island 15 | 78.6 | 1, `move` | 86.6 to 126.0 | 73% | 23 (9 steps) | 136.7 |  |
+| k = 2, island 3 | 91.1 | 4, `crossover-replace` | 78.0 to 102.7 | 59% | 21 (11 steps) | 133.7 |  |
+| k = 2, island 5 | 51.9 | 0, `delete` | 51.9 to 134.9 | 102% | 0 (1 steps) | 134.9 | yes, batch 0 |
+| k = 2, island 6 | 52.3 | 35, `a-operand` | 94.4 to 127.9 | 42% | 40 (11 steps) | 132.7 |  |
+| k = 2, island 10 | 110.6 | 0, `modifier delete` | 110.6 to 127.7 | 77% | 18 (9 steps) | 133.5 |  |
+| k = 2, island 11 | 73.2 | 0, `delete` | 73.2 to 131.6 | 98% | 11 (7 steps) | 133.9 |  |
+| k = 2, island 13 | 30.1 | 27, `a-mode index` | 83.8 to 109.3 | 25% | 80 (27 steps) | 134.9 |  |
+| k = 2, island 14 | 51.4 | 0, `delete` | 51.4 to 131.3 | 98% | 5 (4 steps) | 133.5 |  |
+| k = 2, island 16 | 62.8 | 0, `crossover-insert` | 62.8 to 85.3 | 32% | 45 (26 steps) | 139.2 |  |
+
+- **The break is mostly undone in one step, at once.** In 17 of the 21 islands one step closed more than half of the gap, in 16 of them in batch 0 to 4 (the copies of batch 0 already carry one change). Island 10 of k = 1 started at 109.8, nearly whole; its largest step, at batch 98, was tuning.
+- **The last points take tuning.** After that step those 16 islands reached the bar at a median batch of 20 (0 to 99), 1 to 38 steps from the start copy.
+- **Exact repair is rare.** Origami itself came back on 3 islands. In two of them a `delete` at batch 0 did it: it removed the line that the damage had inserted (k = 1, island 12), or the duplicated line that also carried the changed B-mode, so one step undid both changes (k = 2, island 5). The others recovered onto variants of the design.
+- **4 islands climbed slowly** (k = 1 island 13; k = 2 islands 6, 13 and 16): the largest step closed 25 to 42% of the gap, and the bar came at batch 40 to 80 after 11 to 28 steps. Island 16 of k = 2 is Unruly Bumblebee's, and island 3 of k = 2 (59%, the bar at batch 21) is Brazen Kernel III's. The two best warriors of #275 come from islands that did not undo the damage. They built longer papers around it instead, with 41 and 42 lines.
+
+**The warriors.** Benched by themselves against the 1,107 (100 rounds), by kind (`tools/hill-kinds.mjs --bench`):
+
+| warrior | paper | mover | scanner | stone | other | all |
+|---|---|---|---|---|---|---|
+| Unruly Bumblebee (`k2`, island 16, batch 89) | 97.7 | 150.1 | 169.7 | 183.2 | 256.4 | 152.3 |
+| Brazen Kernel III (`k2`, island 3, batch 59) | 97.5 | 146.8 | 165.8 | 180.9 | 255.8 | 150.2 |
+| Grumpy Jellyfish (`k2`, island 3, batch 76, a descendant of Brazen Kernel III) | 97.3 | 148.8 | 173.1 | 184.6 | 256.3 | 153.1 |
+| Scarlet Heron | 118.6 | 168.3 | 138.1 | 158.5 | 271.9 | 147.5 |
+
+They score about 21 points less than Scarlet Heron against papers and 22 to 35 more against scanners and stones: another way to the same total. Unruly Bumblebee and Brazen Kernel III are their islands' best.red and are in `warriors/evolved/94nop/`; Grumpy Jellyfish, the best of the three, was only ever a member, never a best.red, so it is not there.
+
 ## A damaged start: `275-damaged` (#275)
 
 2nd December 2026, a sprint of the lab (`experiments/275-damaged.json`): 16 islands from batch 0, `--migrate 0`, the odd ones from Origami, the even ones from the first 8 copies of `origami275/k2` (Origami with two changes, `42spectrum --damage 2`; island 2k has copy k). The question: in #275 the two best warriors came from k = 2 (152.3 and 150.2, against 148.3 from the intact start) while its islands' mean was 20 points lower, so does a damaged start give a better best island?
