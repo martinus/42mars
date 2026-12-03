@@ -1574,7 +1574,7 @@ The seeds are Origami (`warriors/origami.red`) with a second part, written from 
 | Millstone | a stone and an imp ring, no paper | 72.1 | 79.3 | 53.7 | 89.0 | 78.7 | 91.7 |
 | Pinwheel's lines, the ring never started | | | 132.9 | 105.2 | 148.6 | 125.9 | 145.0 |
 
-- **No second part adds points; the lines cost them.** Pinwheel with its ring scores 132.6, with the same lines and the ring never started 132.9: the ring itself is worth nothing measurable, its 15 lines cost 2 points. The first versions had the second part behind the paper and lost 3 to 7 points more: Origami's silk copies the lines after its bomb, so they changed what every copy carries.
+- **No second part adds points; the lines cost them.** Pinwheel with its ring scores 132.6, with the same lines and the ring never started 132.9: the ring itself is worth nothing measurable, its 15 lines cost 2 points. The first versions had the second part behind the paper and lost 1 to 5 points more (the ring's lines behind the paper, never started: 127.9; in front: 132.9), likely because Origami's copies then carry those lines in place of empty cells.
 - **The quick scan trades papers for scanners**: +9.1 against scanners, −7.8 against papers, as the paper starts about 400 cycles later.
 - **Origami's bomb is an anti-imp bomb**: `DAT >2667, >5334` decrements cells 2667 apart, the step of a ring of 3. Pinwheel's first ring had that step; the rewrite uses 7 points of 1143.
 - **A ring of 7 needs its processes in order**: eight processes in lockstep (`SPL 1` three times) take the next entry of a table of jumps (`JMP >tp`), so the seven imps take their first step in one round.
