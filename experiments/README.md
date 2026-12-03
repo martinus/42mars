@@ -27,6 +27,7 @@ One JSON file per experiment, `<issue>-<name>.json`, committed before its runs: 
 | `arms` | the control first; each with `name` and `options` (what 42evolve gets for it), in a sprint also `start` |
 | `seeds` | a sprint plays them one after the other, the next one only when the rule leaves an arm open; `tiny500` plays every arm with every seed |
 | `start` | a warrior, a folder of warriors, or a folder of `island-NN` folders (the nth island of an arm takes the nth) |
+| `base` | the arguments of every run in place of the bed's (`BEDS` in `tools/lab.js`), when the arms need another one for all: `184-paper-panel` has `--island-panels kinds` for `own` |
 | `islands`, `checkpoints` | other than the bed's 16 islands and its batches of the scores (25 and 50; 250 and 500) |
 | `rule` | `"none"` for a table without a verdict; or other numbers than the bed's `drop`, `keep`, `stop` |
 | `budgetHours`, `approved` | 8 hours by default; more needs `"approved": "<who, when>"` |
