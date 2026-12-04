@@ -1786,3 +1786,34 @@ Both seeds ran to batch 50, 6.9 hours together; the two sprints give +0.0 ± 0.3
 It traded 4.8 points against scanners for 10.5 against papers, the other way round from what `--optimize` did to Unruly Bumblebee (+6.7 against scanners, +1.3 against papers). At 155.4 it is below Brazen Kernel III, optimized (157.7), so it is not added; by step 2 of the lab it gets the `--optimize` search, at the next idle queue.
 
 **Verdict: drop.** Grafts moved the mean by +0.0 ± 0.4. `--graft` stays off by default.
+
+## A sprint from our best optimized paper: `314-optimized-start` (#314)
+
+4th December 2026. `--optimize` found 7.5 points on Brazen Kernel III that evolution had left (#309), and a second search took no step. #314 asks whether a sprint from the optimized warrior climbs further, or whether the optimizer left it on a peak that one change at a time does not leave. The control starts from Brazen Kernel III itself, which also says whether evolution finds what the optimizer found. S, the optimized start against the 1,107, is 157.7 (the mean of seeds 1 to 3); the rules of #314, set before: M ≥ S + 2 a sprint climbs past the optimizer (rule 1); M below, but an island benched by itself ≥ S + 2 (rule 2); no island ≥ S + 2 (rule 3), the optimized paper is a peak for a sprint.
+
+```sh
+node tools/lab.mjs verdict 314-optimized-start
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 314-optimized-start-591 | 25 | original | 8 | 151.2 | 0.5 | 152.2 (Vengeful Leech III, island 3) |  |  |  |
+| 314-optimized-start-591 | 25 | optimized | 8 | 158.2 | 0.5 | 159.1 (Crispy Djinn II, island 12) | +6.9 | 0.27 | +25.55 |
+| 314-optimized-start-591 | 50 | original | 8 | 151.6 | 1.3 | 154.5 (Infinite Gargoyle V, island 3) |  |  |  |
+| 314-optimized-start-591 | 50 | optimized | 8 | 158.3 | 0.5 | 158.9 (Wandering Ghoul VI, island 6) | +6.7 | 0.47 | +14.19 |
+
+3.1 hours. M is 158.3, 0.6 above S. The ten warriors of the optimized arm that scored 158.2 or more in the run, benched by themselves at seeds 1 to 3 (`tools/tournament.mjs warriors/koenigstuhl/94nop --rounds 100 --seed <s> --bench <file>`), give 158.2 to 158.8; the best is Wobbly Djinn III (island 12, batch 19, the island's `best.red`): 158.8, 158.6 and 158.9, a mean of 158.8, 1.1 above S.
+
+- **The optimized arm stays where it started.** Its islands gained 0.6 on average in 50 batches, the control's 1.5. Wobbly Djinn III is Brazen Kernel III, optimized, 7 lines shorter (35), with three of its lines moved to its end and one copy aimed elsewhere (`MOV.I }-1, >1336` to `>1984`).
+- **Evolution does not find what the optimizer found.** The control's best island reached 154.5 against the 1,107, 3.2 short of the optimized warrior it started next to.
+- **All 48 warriors on top of the islands are papers**, in both arms (`tools/run-report.mjs`), as in every sprint from a paper so far.
+- **The gain is against scanners and stones again** (`tools/hill-kinds.mjs --bench`, seed 1):
+
+| warrior | paper | mover | scanner | stone | other | all |
+|---|---|---|---|---|---|---|
+| Wobbly Djinn III | 99.7 | 152.5 | 182.7 | 191.7 | 262.0 | 158.8 |
+| Brazen Kernel III, optimized | 100.6 | 152.0 | 179.6 | 189.9 | 260.0 | 157.7 |
+
+- **Against papers the difference is in the rounds that end.** Wobbly Djinn III against the 321 papers: 11.3 wins, 23.0 losses and 65.7 ties per 100 rounds. Arvon, Azathoth and pst_v4 (186.6, 186.1, 185.8 on the same bench) tie as often, 61.8 to 62.1, but win 26.7 to 27.3 and lose 10.8 to 11.5. Excalibur and Kusanagi tie in 14 to 15 and win 54 to 57. So a paper of the hill's top does not avoid the ties against papers; it wins the rounds that end, where ours loses two of three.
+
+**Verdict: rule 3.** No island of the optimized arm is 2 points above S against the 1,107. The optimized paper is a peak for a sprint: no more sprints only for tuning from optimized warriors, the next points have to come from a second part (#308). Wobbly Djinn III is above Brazen Kernel III, optimized, and is in `warriors/evolved/94nop/`; by step 2 of the lab it gets an `--optimize` search, after the one on Orbital Ghoul V (#308): the job `lab-314-optimize`, log `~/42evolve.lab/optimize-314/log.txt`.
