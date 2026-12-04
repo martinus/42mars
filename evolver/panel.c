@@ -198,6 +198,94 @@ void load_starts(run *r) {
   }
 }
 
+// --graft: the lines of x that its warrior executes against the opponents
+// of the live parts (genome_grafts.run).
+static void graft_lines(void *user, const genome *x, uint8_t *lines) {
+  run *r = user;
+  uint32_t exec[GENOME_MAX], used[GENOME_MAX];
+  m42_warrior *w = make_warrior(x, &r->p.rules);
+  if (genome_lines_used(r->graft_m, r->graft_wa, w, r->graft_opp, r->graft_opp_n, r->graft_seeds, exec, used) != M42_OK) {
+    fprintf(stderr, "42evolve: a round with the watch did not load\n");
+    exit(1);
+  }
+  free(w);
+  for (uint32_t i = 0; i < x->len; i++) lines[i] = exec[i] > 0;
+}
+
+void load_donors(run *r, int resume) {
+  const params *p = &r->p;
+  if (!p->donors[0]) return;
+  uint32_t n;
+  char **names = red_files(p->donors, &n, 0);
+  r->donor = xmalloc((n ? n : 1) * sizeof *r->donor);
+  r->donor_from = xmalloc((n ? n : 1) * sizeof *r->donor_from);
+  r->donor_k = xmalloc((n ? n : 1) * sizeof *r->donor_k);
+  r->donor_name = xmalloc((n ? n : 1) * sizeof *r->donor_name);
+  r->donor_file = xmalloc((n ? n : 1) * sizeof *r->donor_file);
+  // the engine with a watch, the opponents and their position seeds
+  int status;
+  r->graft_m = m42_new(&p->rules, &status);
+  const size_t wsize = r->graft_m ? m42_watch_size(&p->rules) : 0;
+  r->graft_mem = wsize ? xmalloc(wsize) : 0;
+  r->graft_wa = r->graft_mem ? m42_watch_attach(r->graft_m, r->graft_mem, wsize, &status) : 0;
+  if (!r->graft_wa) {
+    fprintf(stderr, "42evolve: no engine with a watch for --graft: %s\n", m42_status_text(status));
+    exit(1);
+  }
+  const warrior *from = r->hold_n ? r->hold : r->panel;
+  const uint32_t on = r->hold_n ? r->hold_n : r->panel_n;
+  r->graft_opp_n = on < GRAFT_OPPONENTS ? on : GRAFT_OPPONENTS;
+  r->graft_opp = xmalloc(GRAFT_OPPONENTS * sizeof *r->graft_opp);
+  r->graft_seeds = xmalloc(GRAFT_OPPONENTS * sizeof *r->graft_seeds);
+  for (uint32_t o = 0; o < r->graft_opp_n; o++) {
+    rng g = rng_seed(p->seed, 0x6772616674u, o); // "graft"
+    r->graft_opp[o] = from[o].w;
+    r->graft_seeds[o] = (int64_t)rng_below(&g, p->rules.core_size - 2 * p->rules.min_distance + 1);
+  }
+  uint64_t h = 0x646f6e6f7273u; // "donors"
+  for (uint32_t i = 0; i < n; i++) {
+    char path[2100];
+    snprintf(path, sizeof path, "%s/%s", p->donors, names[i]);
+    size_t len;
+    char *src = read_file(path, &len);
+    m42_warrior *w = src ? m42_assemble_new(src, len, &p->rules, 0, 0, &status) : 0;
+    free(src);
+    const uint32_t wl = w && m42_warrior_ok(w) ? m42_warrior_length(w) : 0;
+    if (!wl || wl > p->rules.max_length || wl > GENOME_MAX || m42_warrior_uses_pspace(w)) {
+      fprintf(stderr, "42evolve: %s does not fit the rules, not a donor\n", path);
+      m42_warrior_free(w);
+      free(names[i]);
+      continue;
+    }
+    const uint32_t k = r->donor_n++;
+    genome_from_code(&r->donor[k], m42_warrior_code(w), wl, m42_warrior_start(w), p->rules.core_size);
+    m42_warrior_text(w, M42_NAME, r->donor_name[k], sizeof r->donor_name[k]);
+    r->donor_file[k] = names[i];
+    // the live part: the first to the last line it executes or points at, and its start
+    uint32_t exec[GENOME_MAX], used[GENOME_MAX], lo = wl, hi = 0;
+    if (genome_lines_used(r->graft_m, r->graft_wa, w, r->graft_opp, r->graft_opp_n, r->graft_seeds, exec, used) != M42_OK) {
+      fprintf(stderr, "42evolve: a round with the watch did not load\n");
+      exit(1);
+    }
+    for (uint32_t j = 0; j < wl; j++)
+      if (used[j] || j == r->donor[k].start) lo = j < lo ? j : lo, hi = j;
+    r->donor_from[k] = lo, r->donor_k[k] = hi - lo + 1;
+    h = rng_mix(h ^ genome_hash(&r->donor[k], p->rules.core_size));
+    m42_warrior_free(w);
+  }
+  free(names);
+  if (!r->donor_n) {
+    fprintf(stderr, "42evolve: no warrior in %s fits the rules, no donor for --graft\n", p->donors);
+    exit(1);
+  }
+  if (resume && h != p->donors_hash) {
+    fprintf(stderr, "42evolve: the donors in %s are not those the run started with\n", p->donors);
+    exit(2);
+  }
+  r->p.donors_hash = h;
+  r->grafts = (genome_grafts){p->graft, r->donor_n, r->donor, r->donor_from, r->donor_k, graft_lines, r};
+}
+
 void load_list(run *r, warrior **list, uint32_t *n, char **names, uint32_t count, int kind, uint64_t first_id) {
   *list = xmalloc((count ? count : 1) * sizeof **list);
   *n = 0;

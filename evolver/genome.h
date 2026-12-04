@@ -128,6 +128,15 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core_size, uint3
 int genome_graft(genome *x, const genome *d, uint32_t from, uint32_t k, const uint8_t *run, rng *r, uint32_t core_size,
                  uint32_t max_length, uint32_t *at);
 
+// The lines warrior w uses in one round against each of the n opponents
+// (seeds[o] the position seed of the round against opponent o), with the
+// watch wa attached to m: exec[i] the rounds in which its own code executed
+// line i or a copy of it, used[i] those in which it executed it or pointed at
+// it with an A or B pointer (as #279 counted dead code). len(w) entries each.
+// M42_OK, or the status of a round that did not load.
+int genome_lines_used(m42_ctx *m, const m42_watch *wa, const m42_warrior *w, const m42_warrior *const *opponents,
+                      uint32_t n, const int64_t *seeds, uint32_t *exec, uint32_t *used);
+
 // The parts of a change that the changes of a generator share
 // (gen-change.c), so that both draw the same numbers: one of n choices by
 // the weights w (uniform when they are all 0 or w is 0); a new instruction
@@ -212,6 +221,26 @@ void genome_breed(genome *child, const genome *p1, const genome *p2, rng *r, uin
 void genome_breed_forbid(genome *child, const genome *p1, const genome *p2, rng *r, uint32_t core_size,
                          uint32_t max_length, const genome_mix *mix, uint32_t forbid, uint32_t more, char *ops,
                          size_t ops_n);
+
+// graft in a run (#308, --graft W --donors <dir>): W next to the weights of
+// the mix, the donors with their live parts (from, k), and run(), which
+// writes 1 for each line of x that its warrior executes, else 0.
+typedef struct {
+  uint32_t weight, n;
+  const genome *donor;
+  const uint32_t *from, *k;
+  void (*run)(void *user, const genome *x, uint8_t *lines);
+  void *user;
+} genome_grafts;
+
+// genome_breed_forbid() where a change is graft with the chance of
+// grafts->weight against the total of the mix: the live part of a donor
+// drawn, on the child as it is then (genome_graft()). grafts 0, or a weight
+// of 0, draws the same numbers as genome_breed_forbid(). Lists only: a
+// generator breeds as genome_breed_forbid() does.
+void genome_breed_graft(genome *child, const genome *p1, const genome *p2, rng *r, uint32_t core_size,
+                        uint32_t max_length, const genome_mix *mix, uint32_t forbid, uint32_t more,
+                        const genome_grafts *grafts, char *ops, size_t ops_n);
 
 // Does the warrior of x have an instruction with an opcode of the mask ops?
 int genome_has_opcode(const genome *x, uint32_t ops);

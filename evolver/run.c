@@ -370,6 +370,7 @@ int run_new(run *r, uint32_t threads, int optimize) {
   setup_matrix(r);
   r->learn_base = p->changes; // --changes-learn: the weights it starts from
   load_starts(r);
+  load_donors(r, 0);
   return 0;
 }
 
@@ -381,6 +382,7 @@ int run_resume(run *r) {
   snprintf(events, sizeof events, "%s/events.jsonl", r->dir);
   if (load_state(r, state) != 0) return 1;
   load_starts(r);
+  load_donors(r, 1);
   const long size = state_events_size(state);
   if (size < 0 || truncate(events, size) != 0) {
     fprintf(stderr, "42evolve: cannot cut %s to the state\n", events);

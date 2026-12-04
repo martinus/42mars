@@ -58,7 +58,7 @@ void event_start(run *r) {
           "\"rounds\":%u,\"screenRounds\":%u,\"benchEvery\":%u,\"benchRounds\":%u,\"initLength\":%u,"
           "\"screenFactor\":%.17g,\"alpha\":%.17g,\"reintroduce\":%.17g,\"sd\":\"%s\",\"seed\":%" PRIu64
           ","
-          "\"parents\":\"%s\",\"screenMembers\":%u,\"stage\":%u,\"fill\":%s,\"panelRounds\":%u,\"diversity\":\"%s\",\"panelChoice\":\"%s\",\"screenStop\":%.17g,\"screenCheck\":%.17g,\"average\":\"%s\",\"memberGames\":\"%s\",\"drawSeed\":%" PRIu64 ",\"pushoff\":\"%s\",\"positions\":\"%s\",\"clear\":%.17g,\"genome\":\"%s\",\"minLength\":%u,\"tiePoints\":%.17g,\"parsimony\":%s,\"noSpl\":%s,\"survivorsBy\":\"%s\",\"replaceParent\":%s,\"events\":\"%s\",\"ladder\":%s,\"ladderEvery\":%u,\"ladderAbove\":%.17g,\"changesLearn\":%s,\"learnEvery\":%u,\"learnWindow\":%u,\"moreChanges\":%u,\"panelKind\":\"%s\"},"
+          "\"parents\":\"%s\",\"screenMembers\":%u,\"stage\":%u,\"fill\":%s,\"panelRounds\":%u,\"diversity\":\"%s\",\"panelChoice\":\"%s\",\"screenStop\":%.17g,\"screenCheck\":%.17g,\"average\":\"%s\",\"memberGames\":\"%s\",\"drawSeed\":%" PRIu64 ",\"pushoff\":\"%s\",\"positions\":\"%s\",\"clear\":%.17g,\"genome\":\"%s\",\"minLength\":%u,\"tiePoints\":%.17g,\"parsimony\":%s,\"noSpl\":%s,\"survivorsBy\":\"%s\",\"replaceParent\":%s,\"events\":\"%s\",\"ladder\":%s,\"ladderEvery\":%u,\"ladderAbove\":%.17g,\"changesLearn\":%s,\"learnEvery\":%u,\"learnWindow\":%u,\"moreChanges\":%u,\"panelKind\":\"%s\",\"graft\":%u},"
           "\"opponents\":",
           m42_version(), p->rules.core_size, p->rules.max_cycles, p->rules.max_processes, p->rules.max_length,
           p->rules.min_distance, r->panel_n, r->hold_n, p->list, p->batch, p->survivors, p->rounds, p->screen_rounds,
@@ -77,7 +77,7 @@ void event_start(run *r) {
           p->survivors_by ? "pushoff" : "strength", p->replace_parent ? "true" : "false", p->events_brief ? "brief" : "full",
           p->ladder ? "true" : "false", p->ladder_every, p->ladder_above,
           p->changes_learn ? "true" : "false", p->learn_every, p->learn_window, p->more_changes,
-          p->panel_kind ? panel_kind_name(p->panel_kind) : "all");
+          p->panel_kind ? panel_kind_name(p->panel_kind) : "all", p->graft);
   json_str(f, p->opponents, 0);
   fputs(",\"panelFiles\":", f);
   json_str(f, p->panel_files, 0);
@@ -90,6 +90,17 @@ void event_start(run *r) {
     fputs(",\"file\":", f);
     json_str(f, r->start_file[i], 1);
     fprintf(f, ",\"family\":\"%s\"}", name_noun(r->start_noun[i]));
+  }
+  fputs("],\"donors\":", f); // --graft (#308): the donors and their live parts, the lines from .. from+lines-1
+  json_str(f, p->donors, 0);
+  fputs(",\"donorWarriors\":[", f);
+  for (uint32_t i = 0; i < r->donor_n; i++) {
+    fputs(i ? ",{\"name\":" : "{\"name\":", f);
+    json_str(f, r->donor_name[i], 1);
+    fputs(",\"file\":", f);
+    json_str(f, r->donor_file[i], 1);
+    fprintf(f, ",\"length\":%u,\"start\":%u,\"from\":%u,\"lines\":%u}", r->donor[i].len, r->donor[i].start, r->donor_from[i],
+            r->donor_k[i]);
   }
   fputs("],\"changes\":{", f);
   for (int k = 0; k < (p->gen ? CH_ALL : CH_COUNT); k++) // a run on generators: the kinds that make structure too

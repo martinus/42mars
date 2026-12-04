@@ -89,6 +89,9 @@ typedef struct {
   double ladder_above;      // --ladder-above T: a panel warrior is beaten when the median of the members' points against it is T or more
   uint32_t more_changes;    // --more-changes P: the chance in percent of one more change after each change of a child (#275)
   int panel_kind;           // --panel-kind K: with --island-panels kinds, a panel of the strongest warriors of that kind (KIND_*), 0 of every kind (#184)
+  uint32_t graft;           // --graft W (#308): the weight of the change graft next to those of --changes, 0 none
+  uint64_t donors_hash;     // the warriors of --donors (load_donors()): a run continues only with the same
+  char donors[1024];        // --donors: the folder of the donors of --graft, "" none
 } params;
 
 enum { PARENTS_VALUE, PARENTS_DUEL }; // 2 was --parents yield, removed in #271: a state with it is refused
@@ -195,6 +198,18 @@ typedef struct {
   genome *starts;     // --start: the warriors of the folder as genomes
   uint32_t start_n, *start_noun;
   char (*start_name)[64], **start_file;
+  // --graft (#308): the warriors of --donors, their live parts, and an
+  // engine with a watch for those and for the lines a child executes
+  genome *donor;
+  uint32_t donor_n, *donor_from, *donor_k;
+  char (*donor_name)[64], **donor_file;
+  m42_ctx *graft_m;
+  void *graft_mem;
+  const m42_watch *graft_wa;
+  const m42_warrior **graft_opp; // the opponents of those rounds: the first GRAFT_OPPONENTS of the holdout, else of the panel
+  int64_t *graft_seeds;
+  uint32_t graft_opp_n;
+  genome_grafts grafts;
 
   // The matrix: slots 0 .. panel_n-1 are the panel, the others hold members
   // and entering candidates. wlt[a * cap + b]: a's results against b.
@@ -344,6 +359,8 @@ static inline uint32_t panel_rounds(const params *p) { return p->panel_rounds ? 
 // The opcodes no warrior of the run may have (genome_breed_forbid()): SPL
 // with --no-spl, else none.
 static inline uint32_t forbidden_opcodes(const params *p) { return p->no_spl ? 1u << GENOME_SPL : 0; }
+// --graft (#308): the donors for genome_breed_graft(), 0 without
+static inline const genome_grafts *grafts(const run *r) { return r->p.graft && r->donor_n ? &r->grafts : 0; }
 
 // The rounds of the first stage of a match, p.rounds without --stage.
 static inline uint32_t stage_rounds(const params *p) { return p->stage && p->stage < p->rounds ? p->stage : p->rounds; }
@@ -427,6 +444,11 @@ int islands_load(islands *I);
 // panel.c: the opponent folder, the panel, the holdout, the start warriors
 char **opponent_files(run *r, uint32_t *count);
 void load_starts(run *r);
+// --donors (#308): the warriors of the folder, sorted by file name, their
+// live parts, and r->grafts; refuses (exit 2) a run that continues with
+// other donors than it started with.
+void load_donors(run *r, int resume);
+#define GRAFT_OPPONENTS 20
 void load_list(run *r, warrior **list, uint32_t *n, char **names, uint32_t count, int kind, uint64_t first_id);
 void pick_panel(run *r, char **names, uint32_t count);
 void event_pick(run *r);
