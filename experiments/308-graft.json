@@ -1,0 +1,14 @@
+{
+  "issue": 308,
+  "name": "graft",
+  "question": "From Unruly Bumblebee, on lists, do islands with --graft 60 --donors (the live part of one of 46 of our scanners and stones, with an SPL to its start after a line the child executes) score more against the whole '94 hill than islands with the same weights without it? Step 1 (42spectrum --donors) gave 3 confirmed better graft children of Unruly Bumblebee's 400, all with a part that runs, where crossover gave 0 of 1,600; the designs on top say whether any island keeps a second part that runs, the question of #281.",
+  "bed": "sprint",
+  "commit": "e7fecee",
+  "start": "warriors/evolved/94nop/unruly-bumblebee.red",
+  "base": ["--opponents", "warriors/koenigstuhl/94nop", "--islands", "16", "--island-panels", "own", "--migrate", "0", "--genome", "list", "--changes", "opcode=81,modifier=81,a-mode=54,b-mode=54,a-operand=108,b-operand=108,org=27,replace=27,insert=100,delete=100,duplicate=70,move=70,crossover-insert=60,crossover-replace=60"],
+  "arms": [
+    { "name": "plain", "options": "" },
+    { "name": "graft", "options": "--graft 60 --donors /home/martinus/42evolve.lab/graft-308/donors" }
+  ],
+  "seeds": [581, 582]
+}
