@@ -1,0 +1,13 @@
+{
+  "issue": 314,
+  "name": "optimized-start",
+  "question": "From Brazen Kernel III, optimized (157.7 against the 1,107, the mean of seeds 1 to 3), do 8 islands of a sprint climb 2 points or more past their start, as M at batch 50 or as the best island benched by itself, or did --optimize leave it on a peak that one change at a time does not leave? The control starts from Brazen Kernel III itself (150.1) and also says whether evolution finds what the optimizer found. A second search from the optimized warrior took no step in 416 positions (#309), so the optimized arm starts from it as it is. No verdict by the sprint's rule: the head start of 7.5 points alone would keep the arm; the rules of #314 decide.",
+  "bed": "sprint",
+  "commit": "e7fecee",
+  "arms": [
+    { "name": "original", "options": "", "start": "warriors/evolved/94nop/brazen-kernel-iii.red" },
+    { "name": "optimized", "options": "", "start": "warriors/evolved/94nop/brazen-kernel-iii-optimized.red" }
+  ],
+  "seeds": [591],
+  "rule": "none"
+}
