@@ -118,6 +118,14 @@ function checkSearch(evs, text, moves) {
     const want = candidates(G, e.move, e.at);
     if (want !== null) assert.equal(e.candidates, want, `${e.move} at ${e.at}: ${e.candidates} candidates, not ${want}`);
     assert.ok(e.ahead <= e.candidates);
+    // the stages: 20 rounds for all, then up to 50, 100 and all rounds for those still ahead
+    const ends = [...[20, 50, 100].filter((b) => b < start.rounds), start.rounds];
+    assert.equal(e.left.length, ends.length - 1);
+    if (e.left.length) assert.equal(e.left[0], e.ahead);
+    for (let s = 1; s < e.left.length; s++) assert.ok(e.left[s] <= e.left[s - 1], JSON.stringify(e));
+    const played = [e.candidates, ...e.left].reduce((t, c, s) => t + c * (ends[s] - (s ? ends[s - 1] : 0)), 0);
+    assert.equal(e.rounds, played, JSON.stringify(e));
+    if (e.step) assert.ok(e.left.at(-1) > 0, JSON.stringify(e));
     per[e.move].tries++, per[e.move].candidates += e.candidates;
     if (!e.step) {
       at++;
@@ -167,6 +175,44 @@ test('--optimize-moves pairs: two far constants moved together, by the same and 
   assert.ok(Math.abs(sum / evs[0].panel.length - end.avg) < 1e-6, `replayed ${sum / evs[0].panel.length}, logged ${end.avg}`);
   run(join(tmp, 'pairs3'), [...args, '--threads', '3']);
   assert.deepEqual(events(join(tmp, 'pairs3')), evs);
+});
+
+test('--optimize in stages: 20, 50, 100 and all rounds, each for the candidates still ahead; the scores of a stage add up to those of one match', { skip }, () => {
+  const file = join(tmp, 'badstep.red');
+  writeFileSync(file, BADSTEP);
+  const args = OPTS(file, ['--optimize-moves', 'constants,pairs', '--rounds', '120']);
+  run(join(tmp, 'stages4'), [...args, '--threads', '4']);
+  const evs = events(join(tmp, 'stages4'));
+  const { per } = checkSearch(evs, BADSTEP, ['constants', 'pairs']);
+  assert.ok(per.constants.steps + per.pairs.steps >= 1, JSON.stringify(per));
+  const tries = evs.filter((e) => e.type === 'optimize-try');
+  assert.ok(tries.every((e) => e.left.length === 3));
+  assert.ok(tries.some((e) => e.left[2] < e.left[0]), 'no candidate dropped after 50 or 100 rounds');
+  // the logged average after the last step is that of the optimized warrior in one match of all rounds
+  const end = evs.at(-1), opt = assemble(readFileSync(join(tmp, 'stages4', 'optimized.red'), 'latin1'), RULES);
+  const m = createMarsSync(RULES);
+  let sum = 0;
+  for (const p of evs[0].panel) {
+    const r = m.runMatch([opt, assemble(readFileSync(join(root, 'warriors/koenigstuhl/tiny', p.file), 'latin1'), RULES)], { seed: p.seed, rounds: 120 });
+    sum += ((3 * r.warriors[0].wins + r.warriors[0].ties) * 100) / 120;
+  }
+  assert.ok(Math.abs(sum / evs[0].panel.length - end.avg) < 1e-6, `replayed ${sum / evs[0].panel.length}, logged ${end.avg}`);
+  run(join(tmp, 'stages1'), [...args, '--threads', '1']);
+  assert.deepEqual(events(join(tmp, 'stages1')), evs);
+  // after a step every stage compares with the new warrior: the stone has one pair of far constants, so the
+  // try after the first step is the first try of a search that starts from the warrior of that step
+  const pairs = OPTS(file, ['--optimize-moves', 'pairs', '--rounds', '120']);
+  run(join(tmp, 'stagesP'), [...pairs, '--threads', '4']);
+  const a = events(join(tmp, 'stagesP')), stepAt = a.findIndex((e) => e.type === 'optimize-step');
+  assert.ok(stepAt > 0 && a[stepAt + 1].type === 'optimize-try', 'no step, or none tried after it');
+  const G = genomeOf(BADSTEP);
+  apply(G, a[stepAt]);
+  const next = join(tmp, 'stepped.red');
+  writeFileSync(next, textOf(G));
+  run(join(tmp, 'stagesQ'), [...OPTS(next, ['--optimize-moves', 'pairs', '--rounds', '120']), '--threads', '4']);
+  const b = events(join(tmp, 'stagesQ')).find((e) => e.type === 'optimize-try');
+  const what = ({ move, at, candidates, ahead, left, rounds, step }) => ({ move, at, candidates, ahead, left, rounds, step });
+  assert.deepEqual(what(a[stepAt + 1]), what(b));
 });
 
 test('--optimize-moves constants,fields,field-pairs: every single change of a field, then every two at once, each with the candidates it should have', { skip }, () => {

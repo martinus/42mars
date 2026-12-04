@@ -12,13 +12,17 @@
 // operand values that are not references into the warrior and more than 16
 // away from 0, and the start. Each constant in turn gets candidates near and
 // related to its value; all of them play the panel at once with the seeds of
-// the warrior's own matches, the first OPT_FIRST rounds first, the rest only
-// for those ahead then. The best is better only when the mean of its
+// the warrior's own matches, in stages: the first 20 rounds, then up to 50,
+// 100 and all of them, each only for the candidates still ahead of the
+// warrior: one that is ahead after 20 rounds by luck is mostly behind again
+// after 50 or 100 (4th December 2026). The rounds of a stage are those of
+// one go, so a candidate that plays all of them has the scores it would have
+// had. The best is better only when the mean of its
 // differences per panel warrior is more than OPT_Z standard errors above 0,
 // and again so with other seeds (the best of many candidates is lucky too).
 // An accepted value is the warrior's from then on, and the same constant is
 // tried again; a pass over all constants that accepts nothing ends it.
-#define OPT_FIRST 20
+static const uint32_t OPT_STAGES[] = {20, 50, 100};
 #define OPT_Z 2.0
 #define OPT_PASSES 8
 
@@ -285,13 +289,20 @@ static void opt_changes(FILE *f, const genome *g, const genome *h, const opt_pos
 // (if any) gets the number of constants, the warrior and its average against
 // the panel before the first step; log (if any) gets an event `optimize-try`
 // for each position tried (its candidates, how many were ahead after the
-// first rounds, whether it took a step) and `optimize-step` for each step.
+// first rounds, how many after each stage, the rounds its candidates played
+// against each panel warrior, whether it took a step) and `optimize-step`
+// for each step.
 // Returns the steps taken; *avg0, *avg1 the average against the panel before
 // and after; *out (if given) the warrior of the result, else it is freed.
 static uint32_t opt_search(run *r, genome *g_io, uint32_t passes, uint32_t moves, opt_start_fn on_start, void *ctx, FILE *log,
                            double *avg0, double *avg1, m42_warrior **out) {
   const params *p = &r->p;
-  const uint32_t core = p->rules.core_size, P = r->panel_n, R = p->rounds, F = OPT_FIRST < R ? OPT_FIRST : R;
+  const uint32_t core = p->rules.core_size, P = r->panel_n, R = p->rounds;
+  // the ends of the stages: those of OPT_STAGES below R, then R
+  uint32_t B[sizeof OPT_STAGES / sizeof *OPT_STAGES + 1], NS = 0;
+  for (size_t k = 0; k < sizeof OPT_STAGES / sizeof *OPT_STAGES; k++)
+    if (OPT_STAGES[k] < R) B[NS++] = OPT_STAGES[k];
+  B[NS++] = R;
   genome g = *g_io;
   uint32_t consts[2 * GENOME_MAX + 1], nc = 0;
   for (uint32_t i = 0; i < g.len; i++) {
@@ -304,16 +315,19 @@ static uint32_t opt_search(run *r, genome *g_io, uint32_t passes, uint32_t moves
   if ((moves & MOVE_FIELD_PAIRS) && g.len > FIELD_PAIRS_MAX)
     fprintf(stderr, "42evolve: --optimize-moves field-pairs: %u instructions, more than %d: no field pairs\n", g.len, FIELD_PAIRS_MAX);
   m42_warrior *cur = make_warrior(&g, &p->rules);
-  m42_score *cur1 = calloc(P, sizeof *cur1), *curw = calloc(P, sizeof *curw);
-  opt_play(r, (const m42_warrior *const *)&cur, 1, 0, F, 0, cur1);
-  memcpy(curw, cur1, P * sizeof *curw);
-  if (R > F) opt_play(r, (const m42_warrior *const *)&cur, 1, F, R - F, 0, curw);
+  // the warrior's scores at the end of each stage (curs + k * P), the last all rounds (curw)
+  m42_score *curs = calloc((size_t)NS * P, sizeof *curs), *curw = curs + (size_t)(NS - 1) * P;
+  for (uint32_t k = 0; k < NS; k++) {
+    if (k) memcpy(curs + (size_t)k * P, curs + (size_t)(k - 1) * P, P * sizeof *curs);
+    opt_play(r, (const m42_warrior *const *)&cur, 1, k ? B[k - 1] : 0, B[k] - (k ? B[k - 1] : 0), 0, curs + (size_t)k * P);
+  }
   *avg0 = opt_avg(curw, P);
   if (on_start) on_start(r, ctx, nc, cur, *avg0);
   genome *cg = 0;
   uint32_t cap = 0, wcap = 0;
   m42_warrior **cw = 0;
-  m42_score *s1 = 0, *sw = 0;
+  m42_score *st = 0; // the candidates' scores at the end of each stage, st + (k * n + i) * P
+  const m42_warrior **aw = 0;
   uint32_t *ahead = 0;
   uint32_t accepted = 0;
   for (uint32_t pass = 1; pass <= passes && !stop_now; pass++) {
@@ -324,37 +338,44 @@ static uint32_t opt_search(run *r, genome *g_io, uint32_t passes, uint32_t moves
         const uint32_t n = opt_moves(&g, q, core, consts, nc, &cg, &cap);
         if (!n) break;
         if (n > wcap) {
-          free(cw), free(s1), free(sw), free(ahead);
+          free(cw), free(st), free(aw), free(ahead);
           wcap = n;
-          cw = xmalloc(n * sizeof *cw), ahead = xmalloc(n * sizeof *ahead);
-          s1 = xmalloc((size_t)n * P * sizeof *s1), sw = xmalloc((size_t)n * P * sizeof *sw);
+          cw = xmalloc(n * sizeof *cw), ahead = xmalloc(n * sizeof *ahead), aw = xmalloc(n * sizeof *aw);
+          st = xmalloc((size_t)NS * n * P * sizeof *st);
         }
         for (uint32_t i = 0; i < n; i++) cw[i] = make_warrior(&cg[i], &p->rules);
-        // the first rounds for all, the rest for those ahead then
-        memset(s1, 0, (size_t)n * P * sizeof *s1);
-        opt_play(r, (const m42_warrior *const *)cw, n, 0, F, 0, s1);
-        uint32_t na = 0;
-        for (uint32_t i = 0; i < n; i++) {
-          double d, se;
-          opt_diff(s1 + (size_t)i * P, cur1, P, &d, &se);
-          if (d > 0) ahead[na++] = i;
-        }
+        // stage by stage, each for the candidates ahead after the one before; the
+        // best of those that played all rounds, when it is OPT_Z standard errors ahead
+        uint32_t na = n, first = 0, left[sizeof B / sizeof *B] = {0};
+        uint64_t played = 0;
+        for (uint32_t i = 0; i < n; i++) ahead[i] = i;
         int best = -1;
         double best_d = 0, best_se = 0;
-        if (na && R > F) {
-          const m42_warrior **aw = xmalloc(na * sizeof *aw);
+        for (uint32_t k = 0; k < NS && na; k++) {
+          const uint32_t from = k ? B[k - 1] : 0;
           for (uint32_t i = 0; i < na; i++) aw[i] = cw[ahead[i]];
           m42_score *rest = calloc((size_t)na * P, sizeof *rest);
-          opt_play(r, aw, na, F, R - F, 0, rest);
-          for (uint32_t i = 0; i < na; i++) {
-            for (uint32_t j = 0; j < P; j++)
-              sw[(size_t)ahead[i] * P + j] = add_scores(s1[(size_t)ahead[i] * P + j], rest[(size_t)i * P + j]);
+          opt_play(r, aw, na, from, B[k] - from, 0, rest);
+          played += (uint64_t)na * (B[k] - from);
+          uint32_t kept = 0;
+          for (uint32_t a = 0; a < na; a++) {
+            const uint32_t i = ahead[a];
+            m42_score *now = st + ((size_t)k * n + i) * P;
+            const m42_score *prev = k ? now - (size_t)n * P : 0;
+            for (uint32_t j = 0; j < P; j++) now[j] = prev ? add_scores(prev[j], rest[(size_t)a * P + j]) : rest[(size_t)a * P + j];
             double d, se;
-            opt_diff(sw + (size_t)ahead[i] * P, curw, P, &d, &se);
-            if (d > OPT_Z * se && d > best_d) best = (int)ahead[i], best_d = d, best_se = se;
+            opt_diff(now, curs + (size_t)k * P, P, &d, &se);
+            if (k + 1 < NS) {
+              if (d > 0) ahead[kept++] = i;
+            } else {
+              kept += d > 0;
+              if (k && d > OPT_Z * se && d > best_d) best = (int)i, best_d = d, best_se = se; // a single stage takes no step
+            }
           }
           free(rest);
-          free(aw);
+          if (k + 1 < NS) na = kept;
+          left[k] = na;
+          if (!k) first = kept;
         }
         int ok = 0;
         double cd = 0, cse = 0;
@@ -371,7 +392,9 @@ static uint32_t opt_search(run *r, genome *g_io, uint32_t passes, uint32_t moves
         if (log) {
           fprintf(log, "{\"type\":\"optimize-try\",\"pass\":%u,\"move\":\"%s\",\"at\":[%u", pass, MOVE_NAMES[q->move], q->x);
           if (q->move >= 2) fprintf(log, ",%u", q->y);
-          fprintf(log, "],\"candidates\":%u,\"ahead\":%u,\"step\":%s}\n", n, na, ok ? "true" : "false");
+          fprintf(log, "],\"candidates\":%u,\"ahead\":%u,\"left\":[", n, first);
+          for (uint32_t k = 0; k + 1 < NS; k++) fprintf(log, "%s%u", k ? "," : "", left[k]);
+          fprintf(log, "],\"rounds\":%" PRIu64 ",\"step\":%s}\n", played, ok ? "true" : "false");
         }
         if (ok) {
           if (log) {
@@ -384,7 +407,7 @@ static uint32_t opt_search(run *r, genome *g_io, uint32_t passes, uint32_t moves
             }
             fputs("\"changes\":", log);
             opt_changes(log, &g, &cg[best], q, core);
-            m42_score *w = sw + (size_t)best * P;
+            m42_score *w = st + ((size_t)(NS - 1) * n + best) * P;
             fprintf(log, ",\"avg\":%.6f,\"gain\":%.6f,\"se\":%.6f,\"confirm\":%.6f,\"confirmSe\":%.6f,\"candidates\":%u}\n", opt_avg(w, P),
                     best_d, best_se, cd, cse, n);
             fflush(log);
@@ -396,8 +419,7 @@ static uint32_t opt_search(run *r, genome *g_io, uint32_t passes, uint32_t moves
           free(cur);
           cur = cw[best];
           cw[best] = 0;
-          memcpy(cur1, s1 + (size_t)best * P, P * sizeof *cur1);
-          memcpy(curw, sw + (size_t)best * P, P * sizeof *curw);
+          for (uint32_t k = 0; k < NS; k++) memcpy(curs + (size_t)k * P, st + ((size_t)k * n + best) * P, P * sizeof *curs);
           accepted++, in_pass++;
         }
         for (uint32_t i = 0; i < n; i++) free(cw[i]);
@@ -410,7 +432,7 @@ static uint32_t opt_search(run *r, genome *g_io, uint32_t passes, uint32_t moves
   *g_io = g;
   if (out) *out = cur;
   else free(cur);
-  free(cur1), free(curw), free(cw), free(s1), free(sw), free(ahead), free(cg), free(pos);
+  free(curs), free(cw), free(st), free(aw), free(ahead), free(cg), free(pos);
   return accepted;
 }
 
