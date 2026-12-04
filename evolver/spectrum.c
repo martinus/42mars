@@ -216,53 +216,15 @@ static int64_t seed_of(uint64_t seed, uint64_t salt, uint32_t j, const m42_rules
 
 static const char *kind_name(int k) { return k == GRAFT ? "graft" : genome_change_name(k); }
 
-static int round_over(const m42_ctx *m) {
-  m42_state s;
-  m42_get_state(m, &s, sizeof s);
-  return s.round_over != 0;
-}
-
-// The line of warrior 0's code that cell c holds a copy of (its own code or
-// one that MOV.I made), else -1.
-static int32_t line_of(const m42_watch *wa, uint32_t c) {
-  const int32_t o = wa->origin[c];
-  return o >= 0 && (o >> 16) == 0 ? (o & 0xffff) : -1;
-}
-
-// The lines warrior w uses in one round against each of the n opponents:
-// exec[i] the rounds in which its code executed line i or a copy of it,
-// used[i] those in which it executed it or pointed at it with an A or B
-// pointer (as #279 counted dead code). Each len(w) entries.
+// The lines warrior w uses in one round against each of the n opponents
+// (genome_lines_used()), with the position seeds of the live part.
 static void lines_used(m42_ctx *m, const m42_watch *wa, const m42_warrior *w, m42_warrior *const *opp, uint32_t n,
                        uint64_t seed, const m42_rules *rules, uint32_t *exec, uint32_t *used) {
-  const uint32_t len = m42_warrior_length(w), step = M42_TRACE_SIZE / 2;
-  memset(exec, 0, len * sizeof *exec);
-  memset(used, 0, len * sizeof *used);
-  uint8_t e[GENOME_MAX], u[GENOME_MAX];
-  for (uint32_t o = 0; o < n; o++) {
-    const m42_warrior *pair[2] = {w, opp[o]};
-    m42_match_options opt = m42_match_options_default();
-    opt.seed = seed_of(seed, 3, o, rules);
-    if (m42_load(m, pair, 2, &opt) != M42_OK || m42_start_round(m) != M42_OK) {
-      fprintf(stderr, "42spectrum: cannot load a round with the watch\n");
-      exit(1);
-    }
-    memset(e, 0, len), memset(u, 0, len);
-    uint64_t t = 0; // instructions of the round so far; entry t+1 is the next one
-    while (!round_over(m)) {
-      const uint64_t ran = m42_run(m, step);
-      for (uint64_t i = t + 1; i <= t + ran; i++) {
-        const m42_trace_entry *te = &wa->trace[i % M42_TRACE_SIZE];
-        if ((te->meta & 0xff) != 0) continue;
-        const int32_t pc = line_of(wa, te->pc), a = line_of(wa, te->a), b = line_of(wa, te->b);
-        if (pc >= 0 && (uint32_t)pc < len) e[pc] = u[pc] = 1;
-        if (a >= 0 && (uint32_t)a < len) u[a] = 1;
-        if (b >= 0 && (uint32_t)b < len) u[b] = 1;
-      }
-      t += ran;
-      if (!ran) break;
-    }
-    for (uint32_t i = 0; i < len; i++) exec[i] += e[i], used[i] += u[i];
+  int64_t seeds[LIVE_OPPONENTS];
+  for (uint32_t o = 0; o < n; o++) seeds[o] = seed_of(seed, 3, o, rules);
+  if (genome_lines_used(m, wa, w, (const m42_warrior *const *)opp, n, seeds, exec, used) != M42_OK) {
+    fprintf(stderr, "42spectrum: cannot load a round with the watch\n");
+    exit(1);
   }
 }
 

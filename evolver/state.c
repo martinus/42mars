@@ -32,7 +32,7 @@ static const param_field param_fields[] = {
     PF('u', min_length), PF('g', tie), PF('d', parsimony), PF('d', no_spl),
     PF('d', survivors_by), PF('d', replace_parent), PF('d', events_brief), PF('d', ladder), PF('u', ladder_every),
     PF('g', ladder_above), GONE(0), PF('d', changes_learn), PF('u', learn_every), PF('u', learn_window),
-    PF('u', more_changes), PF('d', panel_kind)};
+    PF('u', more_changes), PF('d', panel_kind), PF('u', graft), PF('q', donors_hash)};
 #define PARAM_FIELDS (sizeof param_fields / sizeof *param_fields)
 
 static void save_params(FILE *f, const params *p) {
@@ -98,6 +98,7 @@ void save_state(run *r) {
   save_params(f, p);
   fprintf(f, "opponents %s\n", p->opponents);
   if (p->start[0]) fprintf(f, "start-dir %s\n", p->start);
+  if (p->donors[0]) fprintf(f, "donors-dir %s\n", p->donors);
   char mix[CH_ALL * 32];
   genome_mix_text(&p->changes, mix, sizeof mix);
   fprintf(f, "changes %s\n", mix);
@@ -214,6 +215,8 @@ static int state_head_line(run *r, char *line, state_lines *s, int *refused) {
     snprintf(p->opponents, sizeof p->opponents, "%s", line + 10);
   } else if (!strncmp(line, "start-dir ", 10)) {
     snprintf(p->start, sizeof p->start, "%s", line + 10);
+  } else if (!strncmp(line, "donors-dir ", 11)) {
+    snprintf(p->donors, sizeof p->donors, "%s", line + 11);
   } else if (!strncmp(line, "changes ", 8)) { // a state without it has the rates of genome_mix_default()
     if (names_loop(line + 8)) {
       fprintf(stderr, "42evolve: %s: --changes loop was removed after 1.1.0 (#193)\n", r->dir);

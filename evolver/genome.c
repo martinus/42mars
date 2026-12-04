@@ -444,6 +444,52 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
 
 // ---------------------------------------------------------------- graft (#308)
 
+static int round_over(const m42_ctx *m) {
+  m42_state s;
+  m42_get_state(m, &s, sizeof s);
+  return s.round_over != 0;
+}
+
+// The line of warrior 0's code that cell c holds a copy of (its own code or
+// one that MOV.I made), else -1.
+static int32_t line_of(const m42_watch *wa, uint32_t c) {
+  const int32_t o = wa->origin[c];
+  return o >= 0 && (o >> 16) == 0 ? (o & 0xffff) : -1;
+}
+
+int genome_lines_used(m42_ctx *m, const m42_watch *wa, const m42_warrior *w, const m42_warrior *const *opp, uint32_t n,
+                      const int64_t *seeds, uint32_t *exec, uint32_t *used) {
+  const uint32_t len = m42_warrior_length(w), step = M42_TRACE_SIZE / 2;
+  memset(exec, 0, len * sizeof *exec);
+  memset(used, 0, len * sizeof *used);
+  uint8_t e[GENOME_MAX], u[GENOME_MAX];
+  for (uint32_t o = 0; o < n; o++) {
+    const m42_warrior *pair[2] = {w, opp[o]};
+    m42_match_options opt = m42_match_options_default();
+    opt.seed = seeds[o];
+    int status = m42_load(m, pair, 2, &opt);
+    if (status == M42_OK) status = m42_start_round(m);
+    if (status != M42_OK) return status;
+    memset(e, 0, len), memset(u, 0, len);
+    uint64_t t = 0; // instructions of the round so far; trace entry t + 1 is the next one
+    while (!round_over(m)) {
+      const uint64_t ran = m42_run(m, step);
+      for (uint64_t i = t + 1; i <= t + ran; i++) {
+        const m42_trace_entry *te = &wa->trace[i % M42_TRACE_SIZE];
+        if ((te->meta & 0xff) != 0) continue;
+        const int32_t pc = line_of(wa, te->pc), a = line_of(wa, te->a), b = line_of(wa, te->b);
+        if (pc >= 0 && (uint32_t)pc < len) e[pc] = u[pc] = 1;
+        if (a >= 0 && (uint32_t)a < len) u[a] = 1;
+        if (b >= 0 && (uint32_t)b < len) u[b] = 1;
+      }
+      t += ran;
+      if (!ran) break;
+    }
+    for (uint32_t i = 0; i < len; i++) exec[i] += e[i], used[i] += u[i];
+  }
+  return M42_OK;
+}
+
 int genome_graft(genome *x, const genome *d, uint32_t from, uint32_t k, const uint8_t *run, rng *r, uint32_t core,
                  uint32_t max_length, uint32_t *at) {
   if (max_length > GENOME_MAX) max_length = GENOME_MAX;
@@ -578,6 +624,12 @@ void genome_breed(genome *child, const genome *p1, const genome *p2, rng *r, uin
 
 void genome_breed_forbid(genome *child, const genome *p1, const genome *p2, rng *r, uint32_t core, uint32_t max_length,
                          const genome_mix *mix, uint32_t forbid, uint32_t more, char *ops, size_t ops_n) {
+  genome_breed_graft(child, p1, p2, r, core, max_length, mix, forbid, more, 0, ops, ops_n);
+}
+
+void genome_breed_graft(genome *child, const genome *p1, const genome *p2, rng *r, uint32_t core, uint32_t max_length,
+                        const genome_mix *mix, uint32_t forbid, uint32_t more, const genome_grafts *grafts, char *ops,
+                        size_t ops_n) {
   if (p1->generated) {
     gen_breed_forbid(&child->p, &p1->p, p2 && p2->generated ? &p2->p : 0, r, core, max_length, mix, forbid, more, ops,
                      ops_n);
@@ -590,6 +642,8 @@ void genome_breed_forbid(genome *child, const genome *p1, const genome *p2, rng 
   if (!mix) mix = &def;
   uint64_t total = 0;
   for (int k = 0; k < CH_COUNT; k++) total += mix->w[k];
+  const uint64_t listed = total;
+  if (grafts && grafts->n) total += grafts->weight;
   genome x = *p1;
   genome *y = forbid ? malloc(sizeof *y) : 0; // --no-spl: the change on a copy, kept when the warrior has none
   if (forbid && !y) abort();
@@ -598,6 +652,19 @@ void genome_breed_forbid(genome *child, const genome *p1, const genome *p2, rng 
   for (uint32_t c = 0; c < changes && total; c++) {
     for (int tries = 0; tries < 16; tries++) {
       uint64_t d = rng_below(r, total);
+      if (d >= listed) { // graft: on the child as it is now
+        const uint32_t i = rng_below(r, grafts->n);
+        uint8_t lines[GENOME_MAX];
+        grafts->run(grafts->user, &x, lines);
+        genome g = x;
+        if (genome_graft(&g, &grafts->donor[i], grafts->from[i], grafts->k[i], lines, r, core, max_length, 0) &&
+            !genome_has_opcode(&g, forbid)) {
+          x = g;
+          add_op(ops, ops_n, "graft");
+          break;
+        }
+        continue;
+      }
       int kind = 0;
       while (d >= mix->w[kind]) d -= mix->w[kind++];
       int applied;
