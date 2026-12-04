@@ -115,6 +115,19 @@ const char *genome_change_name(int kind);
 // shared-constant with fewer than two far values, ...).
 int genome_change(genome *x, const genome *p2, rng *r, uint32_t core_size, uint32_t max_length, int kind);
 
+// graft (#308): lines from .. from+k-1 of the donor d, which hold d's
+// start, inserted into x at a place drawn, and an SPL to the donor's start
+// in the block right after a line of x drawn among those with run[i] set
+// (the lines the parent executes) that are no DAT or JMP: the process that
+// executes that line goes on to the SPL, however it got there (a paper
+// enters its lines by indirect jumps). Every reference of x keeps its line;
+// references inside the block follow it, those of d out of it become
+// values. *at: the index of the block's first line in x. Returns 0 and
+// leaves x as it was when the block and the SPL do not fit max_length or no
+// line is a candidate.
+int genome_graft(genome *x, const genome *d, uint32_t from, uint32_t k, const uint8_t *run, rng *r, uint32_t core_size,
+                 uint32_t max_length, uint32_t *at);
+
 // The parts of a change that the changes of a generator share
 // (gen-change.c), so that both draw the same numbers: one of n choices by
 // the weights w (uniform when they are all 0 or w is 0); a new instruction

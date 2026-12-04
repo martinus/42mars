@@ -442,6 +442,36 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
   }
 }
 
+// ---------------------------------------------------------------- graft (#308)
+
+int genome_graft(genome *x, const genome *d, uint32_t from, uint32_t k, const uint8_t *run, rng *r, uint32_t core,
+                 uint32_t max_length, uint32_t *at) {
+  if (max_length > GENOME_MAX) max_length = GENOME_MAX;
+  const uint32_t len = x->len;
+  if (!k || from >= d->len || k > d->len - from || d->start < from || d->start >= from + k || len + k + 1 > max_length)
+    return 0;
+  uint32_t cand[GENOME_MAX], cn = 0;
+  for (uint32_t i = 0; i < len; i++)
+    if (run[i] && x->g[i].op != 12 && x->g[i].op != 13) cand[cn++] = i; // no DAT, no JMP
+  if (!cn) return 0;
+  const uint32_t e = cand[rng_below(r, cn)], q = rng_below(r, len + 1);
+  slot s[GENOME_MAX];
+  uint32_t n = 0, spl = 0, first = 0;
+  for (uint32_t i = 0; i <= len; i++) {
+    if (i == q) {
+      first = n;
+      for (uint32_t j = 0; j < k; j++) s[n++] = (slot){SLOT_B, from + j};
+    }
+    if (i == len) break;
+    s[n++] = (slot){SLOT_A, i};
+    if (i == e) spl = n, s[n++] = (slot){SLOT_A, i}; // a second copy of e: no reference goes to it, the SPL below
+  }
+  genome_rebuild(x, x, d, s, n, core, r);
+  x->g[spl] = (gene){.op = GENOME_SPL, .mod = 1, .am = 1, .bm = 1, .aref = 1, .a = first + (d->start - from), .b = 0};
+  if (at) *at = first;
+  return 1;
+}
+
 // ---------------------------------------------------------------- breeding
 
 genome_mix genome_mix_default(void) {

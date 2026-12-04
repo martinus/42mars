@@ -623,7 +623,71 @@ test('42spectrum: every child of every change counted once, the same result on a
   assert.ok(one.warriors[1].changes['random-loop'].sameCode === 0);
   const bad = spawnSync(spectrum, [...args, '--changes', 'insert,loop', join(root, 'warriors/imp.red')], { encoding: 'utf8' });
   assert.equal(bad.status, 2);
-  assert.match(bad.stderr, /--changes takes these names: opcode .* tune random-loop shared-target$/m);
+  assert.match(bad.stderr, /--changes takes these names: opcode .* tune random-loop shared-target graft$/m);
+});
+
+test('42spectrum --donors: graft children, the same on any thread count, the confirmed ones written (#308)', { skip }, () => {
+  const donors = join(tmp, 'graft-donors');
+  mkdirSync(donors, { recursive: true });
+  for (const f of ['dwarf.red', 'imp.red']) copyFileSync(join(root, 'warriors', f), join(donors, f));
+  const args = ['--opponents', join(root, 'warriors/koenigstuhl/tiny'), '--size', '800', '--cycles', '8000', '--processes', '800',
+    '--length', '20', '--distance', '20', '--panel', '8', '--children', '30', '--rounds', '8', '--confirm-rounds', '16', '--seed', '3'];
+  const parents = [join(root, 'warriors/dwarf.red'), join(root, 'warriors/imp.red')];
+  const runIt = (threads, out, more = []) => {
+    const r = spawnSync(spectrum, [...args, ...more, '--threads', threads, '--json', out, ...parents], { encoding: 'utf8', timeout: 120000 });
+    assert.equal(r.status, 0, r.stderr);
+    return { json: JSON.parse(readFileSync(out, 'utf8')), stdout: r.stdout };
+  };
+  const written = join(tmp, 'graft-written');
+  const one = runIt('1', join(tmp, 'graft1.json'), ['--donors', donors, '--changes', 'graft', '--write', written]);
+  assert.deepEqual(runIt('3', join(tmp, 'graft3.json'), ['--donors', donors, '--changes', 'graft']).json, one.json);
+  assert.match(one.stdout, /^ {2}Dwarf +4 lines, live 0 to 3 \(4 lines\), start 1$/m);
+  assert.match(one.stdout, /^ {2}Imp +1 lines, live 0 to 0 \(1 lines\), start 0$/m);
+  let confirmed = 0;
+  for (const w of one.json.warriors) {
+    assert.deepEqual(Object.keys(w.changes), ['graft']);
+    const c = w.changes.graft;
+    assert.equal(c.tried, 30);
+    assert.equal(c.applied, 30, `${w.name}: every child of a graft applies at length 20`); // Dwarf 4 + 4 + 1 <= 20
+    assert.equal(c.identical + c.fatal + c.worse + c.same + c.better, c.applied);
+    assert.ok(c.confirmed <= c.better && c.partRuns <= c.confirmed);
+    confirmed += c.confirmed;
+  }
+  assert.ok(confirmed > 0, 'no confirmed graft child to look at');
+  // the confirmed ones as files: the parent's lines, a donor's and one SPL more
+  const files = readdirSync(written);
+  assert.equal(files.length, confirmed);
+  for (const f of files) {
+    const text = readFileSync(join(written, f), 'latin1');
+    assert.match(f, /^(dwarf|imp)-graft-\d+\.red$/);
+    assert.match(text, /^;strategy 42spectrum --donors: (Dwarf, 4|Imp, 1) lines at line \d+, an SPL to its start$/m);
+    const lines = text.split('\n').filter((l) => /^ +[A-Z]{3}\./.test(l));
+    assert.equal(lines.length, (f.startsWith('dwarf') ? 4 : 1) + (/Dwarf, 4/.test(text) ? 4 : 1) + 1);
+  }
+  // a graft child is the same with all kinds drawn
+  const all = runIt('2', join(tmp, 'graft-all.json'), ['--donors', donors]);
+  all.json.warriors.forEach((w, i) => {
+    assert.equal(Object.keys(w.changes).length, 21);
+    assert.deepEqual(w.changes.graft, one.json.warriors[i].changes.graft);
+  });
+  // the live part ends at the last line pointed at, not at the last one run; a line that never runs gets no SPL.
+  // Against two opponents that sit still: line 3 is pointed at, line 4 never used (the bombs land 8 apart).
+  const pointer = join(tmp, 'graft-pointer'), still = join(tmp, 'graft-still');
+  mkdirSync(pointer, { recursive: true });
+  mkdirSync(still, { recursive: true });
+  writeFileSync(join(pointer, 'pointer.red'), ';redcode-94\n;name Pointer\n ORG 0\n ADD.AB #8, $3\n MOV.I $2, @2\n JMP $-2\n DAT #0, #0\n MOV.I $0, $0\n');
+  writeFileSync(join(still, 'sit.red'), ';redcode-94\n;name Sit\n JMP $0\n');
+  writeFileSync(join(still, 'split.red'), ';redcode-94\n;name Split\n SPL $0\n');
+  const pargs = args.map((a, i) => (args[i - 1] === '--opponents' ? still : a));
+  const p = spawnSync(spectrum, [...pargs, '--donors', pointer, '--changes', 'graft', '--children', '4', join(pointer, 'pointer.red')], { encoding: 'utf8', timeout: 120000 });
+  assert.equal(p.status, 0, p.stderr);
+  assert.match(p.stdout, /^ {2}Pointer +5 lines, live 0 to 3 \(4 lines\), start 0$/m);
+  assert.match(p.stdout, /^ {2}Pointer executes 3 of its 5 lines$/m);
+  for (const bad of [['--changes', 'graft'], ['--write', written]]) {
+    const r = spawnSync(spectrum, [...args, ...bad, parents[0]], { encoding: 'utf8' });
+    assert.equal(r.status, 2, bad.join(' '));
+  }
+  assert.match(spawnSync(spectrum, [...args, '--changes', 'graft', parents[0]], { encoding: 'utf8' }).stderr, /graft needs --donors/);
 });
 
 test('42spectrum --damage: fatal children with exactly k changes, one per island folder (#275)', { skip }, () => {
