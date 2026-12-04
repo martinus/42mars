@@ -1752,3 +1752,37 @@ The confirmed three graft Giddy Ghoul (3 lines), Quirky Puffin (7) and Wicked Lo
 
 - **Graft is less fatal than crossover on the long paper and more fatal on the short ones.** Crossover-insert between the two papers made 17.2% fatal children of Unruly Bumblebee and 35.8% of Lucky Werewolf V, 0 confirmed of 1,600 (#308). A graft adds the donor's processes to every copy loop it is placed after: on a paper of 10 lines that runs all of them, that is fatal 93% of the time.
 - **3 of 1,200 confirmed, all with a part that runs.** That is rule 2 of #308: step 2, a sprint from Unruly Bumblebee with `--graft 60 --donors` against the same without (`experiments/308-graft.json`), on lists, since `--graft` has no generator form.
+
+## Grafts in a run: `308-graft` (#308, step 2)
+
+4th December 2026, a sprint of the lab (`experiments/308-graft.json`): 16 islands from Unruly Bumblebee on lists, to batch 50, seeds 581 and 582. The even islands have `--graft 60 --donors` with the 46 donors of step 1, the odd islands the same weights without it.
+
+```sh
+node tools/lab.mjs verdict 308-graft
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 308-graft-581 | 25 | plain | 8 | 152.6 | 0.4 | 153.2 (Lone Bison III, island 9) |  |  |  |
+| 308-graft-581 | 25 | graft | 8 | 152.6 | 0.7 | 153.6 (Twisted Dingo III, island 10) | +0.0 | 0.30 | +0.03 |
+| 308-graft-581 | 50 | plain | 8 | 153.0 | 0.9 | 154.5 (Blazing Bison IX, island 9) |  |  |  |
+| 308-graft-581 | 50 | graft | 8 | 153.4 | 1.4 | 155.4 (Zany Squid XI, island 4) | +0.3 | 0.58 | +0.59 |
+| 308-graft-582 | 25 | plain | 8 | 152.8 | 0.6 | 153.7 (Toxic Ghoul II, island 15) |  |  |  |
+| 308-graft-582 | 25 | graft | 8 | 152.9 | 0.5 | 153.6 (Polite Leech V, island 12) | +0.1 | 0.28 | +0.29 |
+| 308-graft-582 | 50 | plain | 8 | 153.3 | 1.2 | 155.6 (Orbital Ghoul V, island 15) |  |  |  |
+| 308-graft-582 | 50 | graft | 8 | 153.0 | 0.7 | 154.3 (Ancient Leech VIII, island 12) | −0.3 | 0.50 | −0.68 |
+
+Both seeds ran to batch 50, 6.9 hours together; the two sprints give +0.0 ± 0.39 (z = 0.00).
+
+- **Grafts enter, and they stay.** The graft islands tried 8,286 grafts (5.4% of their children), and 258 entered the list: 3.1%, against 7.0% for all their changes. In 9 of the 16 graft islands (5 of seed 581, 4 of 582) the 3 best by panel average have a graft among their ancestors, from batch 0 to batch 45.
+- **No island got a second part that counts.** All 96 warriors of the islands' top 3 measure as papers in both arms, as the three confirmed children of step 1 did. The best of the graft arm, Zany Squid XI (155.4), has no graft on its line. Whatever part a graft left still running did not change the kind or the score, which is the answer of this sprint to #281's question: a second part does not come from a graft of our own scanners and stones onto Unruly Bumblebee.
+- **The best warrior by the kind of its opponents**, Orbital Ghoul V (seed 582, plain arm, island 15, batch 39), benched by itself against the 1,107, next to its start:
+
+| warrior | paper | mover | scanner | stone | other | all |
+|---|---|---|---|---|---|---|
+| Orbital Ghoul V (plain, seed 582, island 15) | 108.2 | 153.2 | 164.9 | 184.2 | 261.9 | 155.4 |
+| Unruly Bumblebee (the start) | 97.7 | 150.1 | 169.7 | 183.2 | 256.4 | 152.3 |
+
+It traded 4.8 points against scanners for 10.5 against papers, the other way round from what `--optimize` did to Unruly Bumblebee (+6.7 against scanners, +1.3 against papers). At 155.4 it is below Brazen Kernel III, optimized (157.7), so it is not added; by step 2 of the lab it gets the `--optimize` search, at the next idle queue.
+
+**Verdict: drop.** Grafts moved the mean by +0.0 ± 0.4. `--graft` stays off by default.
