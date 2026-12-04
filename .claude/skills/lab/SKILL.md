@@ -22,10 +22,14 @@ The queue starts a pass by itself when there is something to do (`tools/lab.mjs 
 | `idle` | nothing left to play (or only runs of somebody else to wait for) | step 3 |
 | `failed <text>` | the queue stopped | step 1: the cause, then start it again |
 | `watch` | the open issues changed since the last pass | step 3 for the new ones |
+| `done <issue>-<name>` | a job a pass started outside the queue ended (below) | step 2 for its issue |
+| `filed <n>` | a pass filed issue n and left it for the next | step 3 for it |
 
 Nobody reads this session while it runs: never ask in the chat. What needs Martin (the list above, nothing else) goes as a comment on its issue and into the status on #142, and the pass goes on with the rest. A choice within the budget, such as which follow-up of a verdict comes next, is the pass's own: make it, and write why on the issue. Work in `~/42evolve.lab/pass`, never in another worktree: `git fetch origin main && git switch -c lab-<date>-<topic> origin/main` there, and back to `git switch --detach origin/main` at the end. A pass that merged a change of `tools/lab.mjs` or `tools/lab.js` moves the queue's worktree to it (`git -C ~/42evolve.lab/repo fetch -q origin main && git -C ~/42evolve.lab/repo checkout -q --detach origin/main`); the queue starts its new code between two runs by itself. With nothing to do (no verdict, nothing to queue that the rules allow), say so in one line and end: the next event starts the next pass.
 
-Never start, stop or continue a run by hand, in the queue or outside it. Never change an experiment that has runs: a changed question is a new name.
+Never start, stop or continue a run of the evolver by hand, in the queue or outside it. Never change an experiment that has runs: a changed question is a new name.
+
+**Every long job ends with an event.** The queue starts a pass only on a line in `~/42evolve.lab/pending.txt`, and it never sees work it did not start (4th December 2026: the `--optimize` searches of #309 ended at 03:14 as a service of their own, and the lab stood idle until Martin asked at 06:53). Work the queue cannot play that takes more than a few minutes (a search with `--optimize`, a scan of many warriors) runs as a user service `lab-<issue>-<name>`, under `nice -n 19`, only while the queue has nothing to play, and counts against its issue's 8 hours. Its script ends, also when a step of it failed, with `echo "$(date -Iseconds) done <issue>-<name>" >> ~/42evolve.lab/pending.txt` (a line is a time, then the event). The pass that starts it says so in its report and on the issue, with the log's path.
 
 ## 1. Where it stands
 
@@ -74,7 +78,7 @@ The goal is #142's: first place on the '94 hill without p-space, its milestones 
 
 Before filing, answer it without a run where that is possible (step 3's first point): many questions end there, with the answer as a comment on #142.
 
-File what is left as an issue with the labels `lab` and a priority, in Martin's voice (`~/gra/voice-profile-en.md`) and in the form of the evolver's issues: background with the numbers, the proposal, how it is measured (a test bed of the lab, its hours), the decision rule set before the results, done when. One idea is one issue and has its own 8 hours; the issue names the experiments it follows. At most two new issues per pass, and at most three open issues with the label `lab` that have no verdict yet: past that, the pass queues and builds for those before it files more. The next pass takes a new issue up by itself (the queue starts one when the open issues change); a pass with an idle queue may build and queue it at once.
+File what is left as an issue with the labels `lab` and a priority, in Martin's voice (`~/gra/voice-profile-en.md`) and in the form of the evolver's issues: background with the numbers, the proposal, how it is measured (a test bed of the lab, its hours), the decision rule set before the results, done when. One idea is one issue and has its own 8 hours; the issue names the experiments it follows. At most two new issues per pass, and at most three open issues with the label `lab` that have no verdict yet: past that, the pass queues and builds for those before it files more. A pass with an idle queue may build and queue it at once. Otherwise it ends with `echo "$(date -Iseconds) filed <n>" >> ~/42evolve.lab/pending.txt`, which starts the next pass right after this one: the queue's watch never sees the issues of a pass, because it takes its baseline after the pass (#308 waited all night).
 
 Never file a question the clean room forbids (`CLAUDE.md`: the source of other MARS or evolvers, hill warriors as code to copy), and never one that needs a confirmation run or more than 8 hours to answer: that goes to Martin as a proposal on #142.
 

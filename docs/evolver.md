@@ -185,6 +185,8 @@ What a sprint cannot say: whether an option helps a run to find a design. It mea
 | `idle` | nothing left to play, once until the queue changes |
 | `failed <text>` | the queue stopped on an error |
 | `watch` | the output of the `watch` command changed since the last pass: the numbers of the open issues by Martin, every 5 minutes |
+| `done <issue>-<name>` | a job a pass started outside the queue ended (an `--optimize` search, a scan): its script writes the line as its last step |
+| `filed <n>` | a pass filed issue n and left it for the next pass: the watch takes its baseline after a pass, so it never sees the pass's own issues |
 
 `config.json` in `~/42evolve.lab` says how: `pass` starts `node tools/lab.mjs pass` as a systemd unit of its own and returns, `agent` is the command of the pass (it moves the worktree `~/42evolve.lab/pass` to `origin/main` and starts a headless `claude -p "/lab $LAB_EVENTS"`), `watch` lists the open issues. The output of each pass is in `~/42evolve.lab/passes/`. `node tools/lab.mjs pass --now` starts one by hand.
 
