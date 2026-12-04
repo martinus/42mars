@@ -147,6 +147,81 @@ static void test_duplicate_and_crossover(void) {
   }
 }
 
+// graft (#308): the donor's block and an SPL to its start right after a line
+// the parent runs; every line of the parent keeps its references and the
+// start, the block keeps its inner references and the offsets of the others.
+static void test_graft(void) {
+  rng r = rng_seed(7, 8, 9);
+  genome a, b, c;
+  { // a part without the donor's start does not apply
+    tagged(&a, 5);
+    tagged(&b, 6);
+    b.start = 4;
+    const uint8_t all[5] = {1, 1, 1, 1, 1};
+    c = a;
+    CHECK(!genome_graft(&c, &b, 0, 4, all, &r, CORE, GENOME_MAX, 0) && !memcmp(&c, &a, sizeof a),
+          "a part without the donor's start applied");
+    CHECK(genome_graft(&c, &b, 0, 5, all, &r, CORE, GENOME_MAX, 0) && c.len == 11, "a part with the start did not apply");
+  }
+  for (int round = 0; round < 2000; round++) {
+    const uint32_t len = 1 + rng_below(&r, 30), dlen = 1 + rng_below(&r, 20);
+    tagged(&a, len);
+    tagged(&b, dlen);
+    for (uint32_t i = 0; i < dlen; i++) b.g[i].b = 5000 + i;
+    for (uint32_t i = 0; i < len; i++) a.g[i].op = (uint8_t)rng_below(&r, GENOME_OPCODES);
+    const uint32_t k = 1 + rng_below(&r, dlen), from = rng_below(&r, dlen - k + 1);
+    b.start = from + rng_below(&r, k);
+    uint8_t run[GENOME_MAX];
+    uint32_t cand = 0;
+    for (uint32_t i = 0; i < len; i++) {
+      run[i] = rng_below(&r, 3) != 0;
+      cand += run[i] && a.g[i].op != 12 && a.g[i].op != 13;
+    }
+    const uint32_t max = rng_below(&r, 4) ? GENOME_MAX : len + k + rng_below(&r, 2);
+    c = a;
+    uint32_t at = UINT32_MAX;
+    const int ok = genome_graft(&c, &b, from, k, run, &r, CORE, max, &at);
+    if (!cand || len + k + 1 > max) {
+      CHECK(!ok && !memcmp(&c, &a, sizeof a), "a graft without room or a line to follow applied");
+      continue;
+    }
+    CHECK(ok && c.len == len + k + 1 && valid(&c, max) && at <= len + 1, "a graft gave an invalid genome");
+    // the SPL: one line, after a line of a that runs and is no DAT or JMP, to the donor's start
+    uint32_t spl = UINT32_MAX;
+    for (uint32_t i = 0; i < c.len; i++)
+      if (i < at || i >= at + k)
+        if (c.g[i].b < 1000) spl = spl == UINT32_MAX ? i : UINT32_MAX - 1;
+    CHECK(spl < c.len && spl > 0, "not one SPL");
+    if (spl >= c.len || spl == 0) continue;
+    const gene *g = &c.g[spl], *before = &c.g[spl - 1]; // the block goes in front of a line, never between it and the SPL
+    CHECK(g->op == GENOME_SPL && g->am == 1 && g->aref && g->a == at + (b.start - from), "the SPL does not go to the start");
+    CHECK(before->b >= 1000 && before->b < 5000 && run[before->b - 1000] && before->op != 12 &&
+              before->op != 13,
+          "the SPL is not right after a line that runs");
+    // the lines of a, in order, each referencing the same line as before, and the start
+    uint32_t next = 0;
+    for (uint32_t i = 0; i < c.len; i++) {
+      if (i == spl || (i >= at && i < at + k)) continue;
+      CHECK(tag(&c, i) == next, "line %u of the parent is not in its place", next);
+      CHECK(c.g[i].aref && tag(&c, c.g[i].a) == a.g[next].a, "a reference of the parent moved");
+      next++;
+    }
+    CHECK(next == len && tag(&c, c.start) == a.start, "the start moved");
+    m42_instruction code[GENOME_MAX], bcode[GENOME_MAX];
+    genome_code(&c, CORE, code);
+    genome_code(&b, CORE, bcode);
+    for (uint32_t i = 0; i < k; i++) {
+      const uint32_t target = b.g[from + i].a;
+      CHECK(c.g[at + i].b == 5000 + from + i, "the block is not the donor's lines");
+      if (target >= from && target < from + k) {
+        CHECK(c.g[at + i].aref && c.g[at + i].a == at + (target - from), "an inner reference of the block is wrong");
+      } else {
+        CHECK(!c.g[at + i].aref && code[at + i].a == bcode[from + i].a, "an outer reference of the block lost its offset");
+      }
+    }
+  }
+}
+
 static void test_breed(void) {
   rng r = rng_seed(7, 8, 9);
   genome p1, p2, c;
@@ -585,6 +660,7 @@ static void test_learn(void) {
 int main(void) {
   test_rebuild();
   test_duplicate_and_crossover();
+  test_graft();
   test_breed();
   test_text();
   test_hash();

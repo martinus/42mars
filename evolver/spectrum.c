@@ -22,6 +22,18 @@
 // --changes of 42evolve, without weights); a child of a kind is the same
 // with or without the others. POSIX threads; docs/evolver.md has results.
 //
+//   42spectrum --donors <dir> [--write <dir>] ... <warrior.red> ...
+//
+// adds the change graft (#308; only it with --changes graft): each warrior
+// of <dir> is a donor, and its live part runs from the first to the last of
+// its lines that it executes or points at, its own code or a copy of it, in
+// one round against each of the first 20 panel warriors (with the watch).
+// A graft child is the live part of a donor drawn, inserted by
+// genome_graft() with an SPL to the donor's start in front of a line drawn
+// among those the warrior executes in those rounds. A confirmed graft child
+// is played once more with the watch: does its grafted part run? With
+// --write, confirmed graft children go there as <warrior>-graft-<n>.red.
+//
 //   42spectrum --damage K --write <dir> [--damaged 16] ... <warrior.red>
 //
 // writes damaged copies of one warrior instead (#275): of --children
@@ -95,6 +107,30 @@ static m42_warrior *assemble_file(const char *path, const m42_rules *rules, int 
 }
 
 static int by_name(const void *a, const void *b) { return strcmp(*(char *const *)a, *(char *const *)b); }
+
+// The .red files of a folder, sorted by name; *n how many.
+static char **list_dir(const char *dir, uint32_t *n) {
+  DIR *d = opendir(dir);
+  if (!d) {
+    fprintf(stderr, "42spectrum: cannot open %s\n", dir);
+    exit(1);
+  }
+  uint32_t on = 0, ocap = 256;
+  char **names = xmalloc(ocap * sizeof *names);
+  for (struct dirent *e; (e = readdir(d));) {
+    const size_t len = strlen(e->d_name);
+    if (len < 5 || strcmp(e->d_name + len - 4, ".red")) continue;
+    if (on == ocap) {
+      names = realloc(names, (ocap *= 2) * sizeof *names);
+      if (!names) exit(1);
+    }
+    names[on++] = strdup(e->d_name);
+  }
+  closedir(d);
+  qsort(names, on, sizeof *names, by_name);
+  *n = on;
+  return names;
+}
 
 // ---------------------------------------------------------------- matches on all threads
 
@@ -172,11 +208,108 @@ static int64_t seed_of(uint64_t seed, uint64_t salt, uint32_t j, const m42_rules
   return (int64_t)(rng_mix(seed * 0x9e3779b97f4a7c15u ^ rng_mix(salt * 1000003u + j)) % (r->core_size - 2 * r->min_distance + 1));
 }
 
+// ---------------------------------------------------------------- graft (#308)
+
+#define GRAFT CH_COUNT       // the kind of a graft child here, after those of genome_change()
+#define KINDS (CH_COUNT + 1)
+#define LIVE_OPPONENTS 20    // the panel warriors of the live part, one round each
+
+static const char *kind_name(int k) { return k == GRAFT ? "graft" : genome_change_name(k); }
+
+static int round_over(const m42_ctx *m) {
+  m42_state s;
+  m42_get_state(m, &s, sizeof s);
+  return s.round_over != 0;
+}
+
+// The line of warrior 0's code that cell c holds a copy of (its own code or
+// one that MOV.I made), else -1.
+static int32_t line_of(const m42_watch *wa, uint32_t c) {
+  const int32_t o = wa->origin[c];
+  return o >= 0 && (o >> 16) == 0 ? (o & 0xffff) : -1;
+}
+
+// The lines warrior w uses in one round against each of the n opponents:
+// exec[i] the rounds in which its code executed line i or a copy of it,
+// used[i] those in which it executed it or pointed at it with an A or B
+// pointer (as #279 counted dead code). Each len(w) entries.
+static void lines_used(m42_ctx *m, const m42_watch *wa, const m42_warrior *w, m42_warrior *const *opp, uint32_t n,
+                       uint64_t seed, const m42_rules *rules, uint32_t *exec, uint32_t *used) {
+  const uint32_t len = m42_warrior_length(w), step = M42_TRACE_SIZE / 2;
+  memset(exec, 0, len * sizeof *exec);
+  memset(used, 0, len * sizeof *used);
+  uint8_t e[GENOME_MAX], u[GENOME_MAX];
+  for (uint32_t o = 0; o < n; o++) {
+    const m42_warrior *pair[2] = {w, opp[o]};
+    m42_match_options opt = m42_match_options_default();
+    opt.seed = seed_of(seed, 3, o, rules);
+    if (m42_load(m, pair, 2, &opt) != M42_OK || m42_start_round(m) != M42_OK) {
+      fprintf(stderr, "42spectrum: cannot load a round with the watch\n");
+      exit(1);
+    }
+    memset(e, 0, len), memset(u, 0, len);
+    uint64_t t = 0; // instructions of the round so far; entry t+1 is the next one
+    while (!round_over(m)) {
+      const uint64_t ran = m42_run(m, step);
+      for (uint64_t i = t + 1; i <= t + ran; i++) {
+        const m42_trace_entry *te = &wa->trace[i % M42_TRACE_SIZE];
+        if ((te->meta & 0xff) != 0) continue;
+        const int32_t pc = line_of(wa, te->pc), a = line_of(wa, te->a), b = line_of(wa, te->b);
+        if (pc >= 0 && (uint32_t)pc < len) e[pc] = u[pc] = 1;
+        if (a >= 0 && (uint32_t)a < len) u[a] = 1;
+        if (b >= 0 && (uint32_t)b < len) u[b] = 1;
+      }
+      t += ran;
+      if (!ran) break;
+    }
+    for (uint32_t i = 0; i < len; i++) exec[i] += e[i], used[i] += u[i];
+  }
+}
+
+typedef struct {
+  genome g;
+  char name[64];
+  uint32_t from, k; // the live part
+} donor;
+
+// A confirmed graft child: does its grafted part (k lines from `at`) run in
+// the rounds of lines_used()? A line into `report`; with `dir` the child
+// goes there as <warrior>-graft-<n>.red.
+static void graft_report(const genome *g, const m42_warrior *w, const donor *d, uint32_t at, uint32_t n, double d2,
+                         const char *pname, m42_ctx *m, const m42_watch *wa, m42_warrior *const *opp, uint32_t no,
+                         uint64_t seed, const m42_rules *rules, const char *dir, uint32_t *part_runs, char *report,
+                         size_t size) {
+  uint32_t exec[GENOME_MAX], used[GENOME_MAX], best = 0;
+  lines_used(m, wa, w, opp, no, seed, rules, exec, used);
+  for (uint32_t i = at; i < at + d->k; i++) best = exec[i] > best ? exec[i] : best;
+  *part_runs += best > 0;
+  const size_t len = strlen(report);
+  snprintf(report + len, size - len, "  graft child %u: %s, %u lines at %u, %+.1f confirmed; the part runs in %u of %u rounds\n",
+           n, d->name, d->k, at, d2, best, no);
+  if (!dir) return;
+  char path[4096], file[64], text[GENOME_MAX * 48 + 64];
+  size_t f = 0;
+  for (const char *p = pname; *p && f + 1 < sizeof file; p++)
+    file[f++] = (*p >= 'A' && *p <= 'Z') ? (char)(*p - 'A' + 'a') : (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') ? *p : '-';
+  file[f] = 0;
+  snprintf(path, sizeof path, "%s/%s-graft-%u.red", dir, file, n);
+  FILE *out = fopen(path, "w");
+  if (!out) {
+    fprintf(stderr, "42spectrum: cannot write %s\n", path);
+    exit(1);
+  }
+  genome_text(g, rules->core_size, text, sizeof text);
+  fprintf(out, ";redcode-94\n;name %s graft %u\n;strategy 42spectrum --donors: %s, %u lines at line %u, an SPL to its start\n"
+               ";strategy %+.1f against the panel, confirmed; the part runs in %u of %u rounds\n%s",
+          pname, n, d->name, d->k, at, d2, best, no, text);
+  fclose(out);
+}
+
 static void usage(void) {
   fprintf(stderr, "usage: 42spectrum --opponents <dir> [--panel 40] [--children 250] [--rounds 50] [--confirm-rounds 200]\n"
                   "         [--seed 1] [--threads N] [--json out.json] [--changes name,name,...]\n"
                   "         [--size --cycles --processes --length --distance]\n"
-                  "         <warrior.red> ...\n"
+                  "         [--donors <dir> [--write <dir>]] <warrior.red> ...\n"
                   "       42spectrum --damage K --write <dir> [--damaged 16] [the options above] <warrior.red>\n");
   exit(2);
 }
@@ -283,18 +416,19 @@ enum { IDENTICAL, FATAL, WORSE, SAME, BETTER, CLASSES };
 
 typedef struct {
   uint32_t tried, applied, cls[CLASSES], confirmed, same_code; // same_code: identical because the code is
+  uint32_t part_runs; // graft: confirmed children whose grafted part runs
   double sum, best_confirmed;
 } tally;
 
 int main(int argc, char **argv) {
   m42_rules rules = m42_rules_94();
-  const char *opponents = 0, *json = 0, *write_dir = 0;
+  const char *opponents = 0, *json = 0, *write_dir = 0, *donors_dir = 0;
   uint32_t panel_n = 40, children = 250, rounds = 50, confirm_rounds = 200, threads = 0, damage_k = 0, damaged = 16;
   uint64_t seed = 1;
   const char *files[64];
   uint32_t nf = 0;
-  int use[CH_COUNT];
-  for (int k = 0; k < CH_COUNT; k++) use[k] = 1;
+  int use[KINDS], changes_given = 0;
+  for (int k = 0; k < KINDS; k++) use[k] = k != GRAFT;
   for (int i = 1; i < argc; i++) {
     const char *a = argv[i];
     if (a[0] != '-') {
@@ -310,6 +444,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(a, "--damage") && u >= 1 && u <= 16) damage_k = (uint32_t)u;
     else if (!strcmp(a, "--damaged") && u >= 1 && u <= 99) damaged = (uint32_t)u;
     else if (!strcmp(a, "--write")) write_dir = v;
+    else if (!strcmp(a, "--donors")) donors_dir = v;
     else if (!strcmp(a, "--panel")) panel_n = (uint32_t)u;
     else if (!strcmp(a, "--children")) children = (uint32_t)u;
     else if (!strcmp(a, "--rounds")) rounds = (uint32_t)u;
@@ -317,15 +452,16 @@ int main(int argc, char **argv) {
     else if (!strcmp(a, "--seed")) seed = u;
     else if (!strcmp(a, "--threads")) threads = (uint32_t)u;
     else if (!strcmp(a, "--changes")) {
-      for (int k = 0; k < CH_COUNT; k++) use[k] = 0;
+      changes_given = 1;
+      for (int k = 0; k < KINDS; k++) use[k] = 0;
       for (const char *q = v; *q;) {
         const size_t len = strcspn(q, ",");
         int found = 0;
-        for (int k = 0; k < CH_COUNT; k++)
-          if (strlen(genome_change_name(k)) == len && !strncmp(q, genome_change_name(k), len)) use[k] = found = 1;
+        for (int k = 0; k < KINDS; k++)
+          if (strlen(kind_name(k)) == len && !strncmp(q, kind_name(k), len)) use[k] = found = 1;
         if (!found) {
           fprintf(stderr, "42spectrum: --changes takes these names:");
-          for (int k = 0; k < CH_COUNT; k++) fprintf(stderr, " %s", genome_change_name(k));
+          for (int k = 0; k < KINDS; k++) fprintf(stderr, " %s", kind_name(k));
           fputc('\n', stderr);
           return 2;
         }
@@ -340,7 +476,13 @@ int main(int argc, char **argv) {
     else usage();
   }
   if (!opponents || !nf || !panel_n || !children || !rounds || !confirm_rounds || rules.max_length > GENOME_MAX) usage();
-  if (!damage_k != !write_dir || (damage_k && (nf != 1 || json))) usage(); // --damage: one warrior, no --json
+  // --damage: --write, one warrior, no --json, no donors; --write otherwise only with --donors
+  if ((damage_k && (!write_dir || nf != 1 || json || donors_dir)) || (write_dir && !damage_k && !donors_dir)) usage();
+  if (donors_dir && !changes_given) use[GRAFT] = 1;
+  if (use[GRAFT] && !donors_dir) {
+    fprintf(stderr, "42spectrum: the change graft needs --donors <dir>\n");
+    return 2;
+  }
   if (!threads) threads = (uint32_t)sysconf(_SC_NPROCESSORS_ONLN);
   rules.rounds = rounds;
   rules.warriors = 2;
@@ -348,21 +490,8 @@ int main(int argc, char **argv) {
   const uint32_t core = rules.core_size;
 
   // the panel: the opponents that fit the rules, shuffled with the seed
-  DIR *d = opendir(opponents);
-  if (!d) {
-    fprintf(stderr, "42spectrum: cannot open %s\n", opponents);
-    return 1;
-  }
-  uint32_t on = 0, ocap = 256;
-  char **names = xmalloc(ocap * sizeof *names);
-  for (struct dirent *e; (e = readdir(d));) {
-    const size_t len = strlen(e->d_name);
-    if (len < 5 || strcmp(e->d_name + len - 4, ".red")) continue;
-    if (on == ocap) names = realloc(names, (ocap *= 2) * sizeof *names);
-    names[on++] = strdup(e->d_name);
-  }
-  closedir(d);
-  qsort(names, on, sizeof *names, by_name);
+  uint32_t on;
+  char **names = list_dir(opponents, &on);
   m42_warrior **panel = xmalloc(on * sizeof *panel);
   uint32_t pn = 0;
   for (uint32_t i = 0; i < on; i++) {
@@ -404,6 +533,63 @@ int main(int argc, char **argv) {
     return n < damaged;
   }
 
+  // graft: the donors and their live parts, the lines each warrior executes
+  donor *dn = 0;
+  uint32_t nd = 0;
+  uint8_t(*runs)[GENOME_MAX] = xmalloc(nf * sizeof *runs);
+  m42_ctx *wm = 0;
+  const m42_watch *wa = 0;
+  void *wmem = 0;
+  const uint32_t live_n = pn < LIVE_OPPONENTS ? pn : LIVE_OPPONENTS;
+  if (donors_dir) {
+    int status;
+    wm = m42_new(&rules, &status);
+    const size_t wsize = wm ? m42_watch_size(&rules) : 0;
+    wmem = wsize ? xmalloc(wsize) : 0;
+    wa = wmem ? m42_watch_attach(wm, wmem, wsize, &status) : 0;
+    if (!wa) {
+      fprintf(stderr, "42spectrum: no engine with a watch: %s\n", m42_status_text(status));
+      return 1;
+    }
+    uint32_t dn_files;
+    char **dnames = list_dir(donors_dir, &dn_files);
+    dn = xmalloc((dn_files + 1) * sizeof *dn);
+    uint32_t exec[GENOME_MAX], used[GENOME_MAX];
+    printf("donors of %s, the live part against %u panel warriors:\n", donors_dir, live_n);
+    for (uint32_t i = 0; i < dn_files; i++) {
+      char path[4096];
+      snprintf(path, sizeof path, "%s/%s", donors_dir, dnames[i]);
+      m42_warrior *w = assemble_file(path, &rules, 0);
+      if (!w) return 1;
+      donor *d = &dn[nd];
+      genome_from_code(&d->g, m42_warrior_code(w), m42_warrior_length(w), m42_warrior_start(w), core);
+      m42_warrior_text(w, M42_NAME, d->name, sizeof d->name);
+      lines_used(wm, wa, w, panel, live_n, seed, &rules, exec, used);
+      m42_warrior_free(w);
+      uint32_t lo = d->g.len, hi = 0;
+      for (uint32_t j = 0; j < d->g.len; j++)
+        if (used[j] || j == d->g.start) lo = j < lo ? j : lo, hi = j;
+      d->from = lo, d->k = hi - lo + 1;
+      printf("  %-30s %3u lines, live %u to %u (%u lines), start %u\n", d->name, d->g.len, lo, hi, d->k, d->g.start);
+      nd++;
+      free(dnames[i]);
+    }
+    free(dnames);
+    if (!nd) {
+      fprintf(stderr, "42spectrum: no donor in %s\n", donors_dir);
+      return 1;
+    }
+    for (uint32_t i = 0; i < nf; i++) {
+      m42_warrior *w = make(&parent[i], &rules);
+      lines_used(wm, wa, w, panel, live_n, seed, &rules, exec, used);
+      free(w);
+      uint32_t ne = 0;
+      for (uint32_t j = 0; j < parent[i].len; j++) ne += runs[i][j] = exec[j] > 0;
+      printf("  %s executes %u of its %u lines\n", pname[i], ne, parent[i].len);
+    }
+  }
+  if (write_dir) make_dir(write_dir);
+
   FILE *out = json ? fopen(json, "w") : 0;
   if (json && !out) {
     fprintf(stderr, "42spectrum: cannot write %s\n", json);
@@ -414,7 +600,7 @@ int main(int argc, char **argv) {
 
   for (uint32_t w = 0; w < nf; w++) {
     // the parent and all children of all kinds, in one go
-    const uint32_t total = 1 + CH_COUNT * children;
+    const uint32_t total = 1 + KINDS * children;
     genome *kid = xmalloc((size_t)total * sizeof *kid);
     int *ok = xmalloc(total * sizeof *ok);
     m42_warrior **mw = xmalloc(total * sizeof *mw);
@@ -422,12 +608,20 @@ int main(int argc, char **argv) {
     ok[0] = 1;
     const genome *mate = &parent[(w + 1) % nf];
     const uint64_t ph = genome_hash(&parent[w], core);
-    for (int k = 0; k < CH_COUNT; k++)
+    uint32_t *graft_donor = xmalloc(total * sizeof *graft_donor), *graft_at = xmalloc(total * sizeof *graft_at);
+    for (int k = 0; k < KINDS; k++)
       for (uint32_t c = 0; c < children; c++) {
         const uint32_t at = 1 + (uint32_t)k * children + c;
         rng r = rng_seed(seed, (uint64_t)w * 64 + (uint64_t)k, c);
         kid[at] = parent[w];
-        ok[at] = use[k] && genome_change(&kid[at], mate, &r, core, rules.max_length, k) ? 1 : 0;
+        if (k == GRAFT) {
+          const uint32_t di = use[k] ? rng_below(&r, nd) : 0;
+          graft_donor[at] = di;
+          ok[at] = use[k] && genome_graft(&kid[at], &dn[di].g, dn[di].from, dn[di].k, runs[w], &r, core, rules.max_length,
+                                          &graft_at[at]);
+        } else {
+          ok[at] = use[k] && genome_change(&kid[at], mate, &r, core, rules.max_length, k) ? 1 : 0;
+        }
         if (ok[at] && genome_hash(&kid[at], core) == ph) ok[at] = 2; // the same warrior
       }
     uint32_t nu = 0;
@@ -445,12 +639,12 @@ int main(int argc, char **argv) {
     double parent_avg = 0;
     for (uint32_t j = 0; j < pn; j++) parent_avg += points(u[j].s, rounds);
     parent_avg /= pn;
-    tally t[CH_COUNT];
+    tally t[KINDS];
     memset(t, 0, sizeof t);
     double *delta = xmalloc(total * sizeof *delta);
     int *cls = xmalloc(total * sizeof *cls);
     uint32_t pos = pn, nb = 0;
-    for (int k = 0; k < CH_COUNT; k++)
+    for (int k = 0; k < KINDS; k++)
       for (uint32_t c = 0; c < children; c++) {
         const uint32_t at = 1 + (uint32_t)k * children + c;
         t[k].tried += use[k];
@@ -488,7 +682,8 @@ int main(int argc, char **argv) {
     for (uint32_t j = 0; j < pn; j++) parent2 += points(v[j].s, confirm_rounds);
     parent2 /= pn;
     pos = pn;
-    for (int k = 0; k < CH_COUNT; k++)
+    char grafts[4096] = "";
+    for (int k = 0; k < KINDS; k++)
       for (uint32_t c = 0; c < children; c++) {
         const uint32_t at = 1 + (uint32_t)k * children + c;
         if (ok[at] != 1 || cls[at] != BETTER) continue;
@@ -498,40 +693,49 @@ int main(int argc, char **argv) {
         if (d2 >= 1) {
           t[k].confirmed++;
           if (d2 > t[k].best_confirmed) t[k].best_confirmed = d2;
+          if (k == GRAFT) graft_report(&kid[at], mw[at], &dn[graft_donor[at]], graft_at[at], c, d2, pname[w], wm, wa, panel,
+                                       live_n, seed, &rules, write_dir, &t[k].part_runs, grafts, sizeof grafts);
         }
       }
     printf("\n%s (%u instructions): %.1f against %u panel warriors, %u rounds\n", pname[w], parent[w].len, parent_avg, pn,
            rounds);
+    fputs(grafts, stdout);
     printf("  %-18s %7s %9s %7s %7s %7s %7s %10s %8s %7s\n", "change", "applied", "identical", "fatal", "worse", "same",
            "better", "confirmed", "mean Δ", "best");
-    for (int k = 0; k < CH_COUNT; k++) {
+    for (int k = 0; k < KINDS; k++) {
       if (!use[k]) continue;
       const tally *x = &t[k];
       const double a = x->applied ? x->applied : 1, nonid = x->applied - x->cls[IDENTICAL];
-      printf("  %-18s %7u %8.1f%% %6.1f%% %6.1f%% %6.1f%% %6.1f%% %9.2f%% %+8.2f %+7.1f\n", genome_change_name(k),
+      printf("  %-18s %7u %8.1f%% %6.1f%% %6.1f%% %6.1f%% %6.1f%% %9.2f%% %+8.2f %+7.1f\n", kind_name(k),
              x->applied, 100 * x->cls[IDENTICAL] / a, 100 * x->cls[FATAL] / a, 100 * x->cls[WORSE] / a,
              100 * x->cls[SAME] / a, 100 * x->cls[BETTER] / a, 100 * x->confirmed / a,
              nonid > 0 ? x->sum / nonid : 0, x->best_confirmed);
     }
+    if (use[GRAFT])
+      printf("  graft: %u of %u confirmed children run their grafted part\n", t[GRAFT].part_runs, t[GRAFT].confirmed);
     if (out) {
       fprintf(out, "%s{\"name\":\"%s\",\"length\":%u,\"panelAvg\":%.4f,\"changes\":{", w ? "," : "", pname[w], parent[w].len,
               parent_avg);
-      for (int k = 0, first = 1; k < CH_COUNT; k++) {
+      for (int k = 0, first = 1; k < KINDS; k++) {
         if (!use[k]) continue;
         fprintf(out, "%s\"%s\":{\"tried\":%u,\"applied\":%u,\"identical\":%u,\"sameCode\":%u,\"fatal\":%u,\"worse\":%u,"
-                     "\"same\":%u,\"better\":%u,\"confirmed\":%u,\"meanDelta\":%.4f,\"bestConfirmed\":%.4f}",
-                first ? "" : ",", genome_change_name(k), t[k].tried, t[k].applied, t[k].cls[IDENTICAL], t[k].same_code, t[k].cls[FATAL],
+                     "\"same\":%u,\"better\":%u,\"confirmed\":%u,\"meanDelta\":%.4f,\"bestConfirmed\":%.4f",
+                first ? "" : ",", kind_name(k), t[k].tried, t[k].applied, t[k].cls[IDENTICAL], t[k].same_code, t[k].cls[FATAL],
                 t[k].cls[WORSE], t[k].cls[SAME], t[k].cls[BETTER], t[k].confirmed,
                 t[k].applied - t[k].cls[IDENTICAL] ? t[k].sum / (t[k].applied - t[k].cls[IDENTICAL]) : 0,
                 t[k].best_confirmed);
+        if (k == GRAFT) fprintf(out, ",\"partRuns\":%u", t[k].part_runs);
+        fputc('}', out);
         first = 0;
       }
       fputs("}}", out);
     }
     fflush(stdout);
     for (uint32_t i = 0; i < total; i++) free(mw[i]);
-    free(kid), free(ok), free(mw), free(u), free(v), free(delta), free(cls);
+    free(kid), free(ok), free(mw), free(u), free(v), free(delta), free(cls), free(graft_donor), free(graft_at);
   }
+  free(dn), free(runs), free(wmem);
+  m42_free(wm);
   if (out) fputs("]}\n", out), fclose(out);
   for (uint32_t i = 0; i < on; i++) free(names[i]);
   free(names);
