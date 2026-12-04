@@ -1821,3 +1821,35 @@ node tools/lab.mjs verdict 314-optimized-start
 **Verdict: rule 3.** No island of the optimized arm is 2 points above S against the 1,107. The optimized paper is a peak for a sprint: no more sprints only for tuning from optimized warriors, the next points have to come from a second part (#308). Wobbly Djinn III is above Brazen Kernel III, optimized, and is in `warriors/evolved/94nop/`; by step 2 of the lab it gets an `--optimize` search, after the one on Orbital Ghoul V (#308): the job `lab-314-optimize`, log `~/42evolve.lab/optimize-314/log.txt`.
 
 The `--optimize` search on Wobbly Djinn III (the job `lab-314-optimize`, 90 minutes, `--optimize-moves constants,fields,pairs`, log `~/42evolve.lab/optimize-314/log.txt`) took 1 step, the bomb offset of one copy (`MOV.I }-1, >898` to `>907`): 161.1 to 162.7 against its panel, 165.5 to 167.2 against its holdout. Benched against the 1,107 at seeds 1 to 3, 158.8, 158.6, 158.9 before and 159.7, 159.4, 159.7 after, so +0.8: under the 2 points of step 2, but above the best of the folder, so it goes into `warriors/evolved/94nop/` as Wobbly Djinn III, optimized (159.6). By kind (seed 1) the step gives +0.9 against papers, +0.9 against scanners, +1.9 against stones and −0.5 against movers. The same search against a panel of papers only is #318.
+
+## Our paper optimized against papers only (#318)
+
+Against the 321 papers of the hill Wobbly Djinn III scores 99.7, 51.5 below the mean of the hill's best 20, about 15 points of the total. Does `--optimize` find those points when its panel holds papers only? The same search as `lab-314-optimize`, but on a folder with the 321 papers (`tools/hill-kinds.mjs`), 200 of them drawn with seed 1 as the panel and 100 of the other 121 as the holdout (`--panel-files` takes 2,048 characters, too few for 200 names). The job `lab-318-optimize`, 90 minutes, log `~/42evolve.lab/optimize-318/log.txt`:
+
+```sh
+42evolve opt-318-papers --optimize wobbly-djinn-iii.red --opponents papers --panel-choice random --panel 200 --rounds 200 --seed 1 --threads 32 --optimize-moves constants,fields,pairs
+```
+
+It took 2 steps, both constants: the distance of the third copy (`SPL.BA @0, }2341` to `}1984`) and the bomb offset that the mixed search moved by 9 (`MOV.I }-1, >898` to `>-1646`). 98.2 to 102.0 against the panel, 102.3 to 105.0 against the holdout. None of the 140 `fields` tries was ahead, and the 90 minutes ended in the first pass, among the `pairs`. Against the 1,107 at seeds 1 to 3:
+
+| warrior | seeds 1 to 3 | paper | mover | scanner | stone | other |
+|---|---|---|---|---|---|---|
+| Wobbly Djinn III (the start) | 158.8, 158.6, 158.9 | 99.7 | 152.5 | 182.7 | 191.7 | 262.0 |
+| optimized against the mixed panel (#314) | 159.7, 159.4, 159.7 | 100.6 | 152.0 | 183.6 | 193.6 | 259.7 |
+| optimized against papers | 151.6, 151.3, 151.2 | 103.0 | 149.1 | 166.8 | 178.2 | 261.0 |
+
+So P = +3.3 and T = −7.4. Per 100 rounds against the papers (seed 1) the start has 11.3 wins, 23.0 losses and 65.7 ties, the result 10.7, 18.4 and 70.9: the two steps turned losses into ties, not into wins, and paid for it with 15.9 points against scanners and 13.5 against stones. The 121 papers outside the panel gained as much as the panel (+2.6 and +3.8), so it is not an overfit to the panel.
+
+How the rounds against papers end (a scratch script on the watch, 10 rounds against each of the 321 papers, the time in instructions of both warriors, 160,000 at most):
+
+| warrior | wins | losses | ties | median time of its death | its deaths before 20,000 | median time of the opponent's death |
+|---|---|---|---|---|---|---|
+| Wobbly Djinn III | 10.8 | 22.1 | 67.1 | 84,061 | 1 of 710 | 73,244 |
+| optimized against papers | 10.2 | 17.4 | 72.4 | 91,277 | 2 of 558 | 81,030 |
+| Arvon | 20.1 | 8.8 | 71.2 | 23,803 | 133 of 281 | 87,202 |
+| Azathoth | 21.2 | 5.4 | 73.4 | 23,893 | 76 of 172 | 84,366 |
+| pst_v4 | 20.6 | 9.6 | 69.8 | 23,093 | 148 of 309 | 89,770 |
+
+Our paper never loses early: it loses late, in a fight that both sides drag on. The three of the hill lose almost half of the rounds they lose in the first eighth of the round and seldom after it (3.0 to 5.0 losses per 100 rounds after 20,000 instructions, ours 22.1). They win late, as we do, and twice as often. What the last process of ours executes is in half of the losses a `DAT` that no `MOV.I` ever copied, an empty cell of the core that our own `}` and `>` wrote last, and in a quarter a copy of the opponent's code; on their side 25 to 38% are `DAT`s copied from their own code. That is context, it decides nothing: in a long paper fight they keep processes alive where ours run out into empty core.
+
+**Verdict: rule 3.** P is +3.3, under the +5 of the rule (and T is −7.4). With one or two changes at a time the paper does not win the rounds against papers that end; it can only trade losses for ties, and pays for that against scanners and stones. Those points need a part it does not have, which goes back to #281. Nothing is added to `warriors/evolved/94nop/`.
