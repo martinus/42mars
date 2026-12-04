@@ -1699,3 +1699,56 @@ Both seeds ran to batch 50, 7.3 hours together; the two sprints give −0.1 ± 0
 At 150.4 it is below Unruly Bumblebee (152.3), the best of `warriors/evolved/94nop/`, so it is not added. The two are the same trade as the arms: 12 more points against papers, or 3 more against scanners and stones.
 
 **Verdict: drop.** A panel of papers moved the mean by −0.1 ± 0.7. `--panel-kind` stays off by default. Not measured: the other kinds, and migration from the paper islands to the mixed ones (#184 asks Martin).
+
+## Our papers under `--optimize` (#309)
+
+3rd and 4th December 2026. #249 found the warriors from random code tuned out: 22 of 24 searches took no step. Since #275 our best warriors are papers of 10 to 68 lines that grew from Origami, and the first search on one of them, Unruly Bumblebee, took 4 steps worth 4.4 points against the 1,107 (#309). The question: is that the rule for our papers, or Unruly Bumblebee's own? Five searches, each capped at 90 minutes (SIGTERM ends one after its current position and writes `optimized.red`), as a user service, then each warrior before and after benched against the 1,107 at 100 rounds with seeds 1 to 3:
+
+```sh
+42evolve <folder> --optimize <warrior.red> --opponents warriors/koenigstuhl/94nop --panel 200 --rounds 200 --seed 1 --threads 32 --optimize-moves constants,fields,pairs
+node tools/tournament.mjs warriors/koenigstuhl/94nop --rounds 100 --seed <1, 2, 3> --bench <folder>/optimized.red
+```
+
+Tried is the number of positions played (`optimize-try`), ended says whether the search finished its passes or hit the cap; panel and holdout are the search's own, before and after; hill is the mean of the three benches:
+
+| warrior | lines | tried | steps | ended | panel | holdout | hill before | hill after | gain |
+|---|---|---|---|---|---|---|---|---|---|
+| Unruly Bumblebee with its 4 steps | 41 | 375 | 0 | done | 160.0 | 166.2 | 156.27 | 156.27 | 0 |
+| Grumpy Jellyfish (`origami275-k2`, island 3, batch 76) | 68 | 587 | 0 | cap | 157.3 | 164.1 | 153.33 | 153.33 | 0 |
+| Brazen Kernel III | 42 | 510 | 3 | cap | 152.6 → 161.0 | 156.8 → 166.2 | 150.13 | 157.63 | **+7.50** |
+| Iron Mole XIII | 15 | 195 | 1 | done | 147.0 → 148.7 | 158.5 → 158.7 | 146.73 | 148.30 | +1.57 |
+| Scarlet Heron | 10 | 125 | 1 | done | 147.0 → 148.3 | 156.9 → 155.6 | 147.40 | 147.30 | −0.10 |
+
+- **One of the four took a large step.** Brazen Kernel III's three steps all move the far B operands of its `SPL @0, }N` lines, which say where the copies of the paper go: one constant (line 6, 2358 to 1213, +3.4 against the panel) and two pairs (lines 0 and 4, 2365 and −3852 to 2364 and −3851, +3.5; lines 0 and 11, 2364 and 3565 to −2969 and 898, +1.5). Its search was still in its first pass when the cap ended it; a second search from the optimized warrior, with the same cap, started on 4th December at 06:56, and its result goes on #309.
+- **The others are tuned out, or nearly.** Grumpy Jellyfish, a descendant of Brazen Kernel III, took no step in 587 positions; Unruly Bumblebee none after its 4; the steps of Iron Mole XIII and Scarlet Heron are 1.6 and −0.1 on the hill.
+- **The gain is against scanners and stones**, as Unruly Bumblebee's was (`tools/hill-kinds.mjs --bench`):
+
+  | warrior | paper | mover | scanner | stone | other | all |
+  |---|---|---|---|---|---|---|
+  | Brazen Kernel III | 97.5 | 146.8 | 165.8 | 180.9 | 255.8 | 150.2 |
+  | Brazen Kernel III, optimized | 100.6 | 152.0 | 179.6 | 189.9 | 260.0 | 157.7 |
+  | Unruly Bumblebee | 97.7 | 150.1 | 169.7 | 183.2 | 256.4 | 152.3 |
+  | Unruly Bumblebee, optimized | 99.0 | 150.8 | 176.4 | 189.8 | 262.4 | 156.5 |
+
+  Where the copies land decides how many of them a scanner or a stone finds first. Against papers the gap stays: Brazen Kernel III was 53.4 below the mean of the hill's best 20 there (#281), and the steps moved it by 3.1.
+
+**Verdict: rule 2.** One of warriors 2 to 5 gained 2 points or more, so what Unruly Bumblebee had is not the rule for our papers. `--optimize` stays a tool for the end of a run: a pass of the lab runs it on the best warrior of each finished experiment (`.claude/skills/lab/SKILL.md`, step 2), and nothing is built into a run. By rule 3 the two optimized warriors are in `warriors/evolved/94nop/`: Brazen Kernel III, optimized (157.7, the best we have) and Unruly Bumblebee, optimized (156.5).
+
+## Grafts on our papers: `42spectrum --donors` (#308, step 1)
+
+4th December 2026. #308 asks whether the evolver can join a second part of another kind to a paper, which no warrior of #281 written by hand did with a gain. Step 1, without a run: the change `graft` ("Grafts", in the mutation spectrum above) on our three best papers then, 400 children each, with the panel, rounds and seed of #308's table of crossover. The donors are the 41 warriors of `warriors/evolved/94nop/` that `tools/hill-kinds.mjs` measures as scanners (25) or stones (16), and Lantern, Seeker, Sickle, Dwarf and Imp: 46 warriors of our own.
+
+```sh
+42spectrum --opponents warriors/koenigstuhl/94nop --changes graft --donors <46 donors> --panel 100 --children 400 --rounds 50 --seed 7 --write <dir> <warrior.red>
+```
+
+| warrior | lines it executes | fatal | worse | same | better | confirmed | of those, the part runs | mean Δ |
+|---|---|---|---|---|---|---|---|---|
+| Unruly Bumblebee | 25 of 41 | 30.8% | 21.5% | 41.2% | 6.5% | 3 (+1.2, +1.3, +1.9) | 3 | −15.8 |
+| Lucky Werewolf V | 11 of 19 | 82.5% | 14.0% | 3.5% | 0.0% | 0 | | −46.1 |
+| Scarlet Heron | 10 of 10 | 93.2% | 6.8% | 0.0% | 0.0% | 0 | | −52.2 |
+
+The confirmed three graft Giddy Ghoul (3 lines), Quirky Puffin (7) and Wicked Locust IX (23), whose parts run in 3, 6 and 15 of the 20 rounds. Against the 1,107 they score 151.8, 152.3 and 153.3, against Unruly Bumblebee's 152.3; all three still measure as papers (`tools/style.mjs`). The first version put the `SPL` in front of a line the paper executes, as #308 proposed: there it never ran, because a paper enters its lines by indirect jumps (`SPL @0`), so it goes right after such a line.
+
+- **Graft is less fatal than crossover on the long paper and more fatal on the short ones.** Crossover-insert between the two papers made 17.2% fatal children of Unruly Bumblebee and 35.8% of Lucky Werewolf V, 0 confirmed of 1,600 (#308). A graft adds the donor's processes to every copy loop it is placed after: on a paper of 10 lines that runs all of them, that is fatal 93% of the time.
+- **3 of 1,200 confirmed, all with a part that runs.** That is rule 2 of #308: step 2, a sprint from Unruly Bumblebee with `--graft 60 --donors` against the same without (`experiments/308-graft.json`), on lists, since `--graft` has no generator form.
