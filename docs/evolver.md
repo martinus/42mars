@@ -1785,6 +1785,8 @@ Both seeds ran to batch 50, 6.9 hours together; the two sprints give +0.0 ± 0.3
 
 It traded 4.8 points against scanners for 10.5 against papers, the other way round from what `--optimize` did to Unruly Bumblebee (+6.7 against scanners, +1.3 against papers). At 155.4 it is below Brazen Kernel III, optimized (157.7), so it is not added; by step 2 of the lab it gets the `--optimize` search, at the next idle queue.
 
+The `--optimize` search on it (the job `lab-314-optimize`, 90 minutes, `--optimize-moves constants,fields,pairs`, log `~/42evolve.lab/optimize-314/log.txt`) took 2 steps, three bomb offsets of its copy loop (`>-2325` to `>-1617`, `>-3487` to `>-3488` and `>-3486`): 157.4 to 160.3 against its panel, 164.8 to 168.5 against its holdout. Benched against the 1,107 at seeds 1 to 3, 155.4, 155.0, 155.4 before and 156.9, 156.7, 157.0 after, so +1.6: under the 2 points of step 2 and below Wobbly Djinn III (158.8), so the optimized warrior is not added either.
+
 **Verdict: drop.** Grafts moved the mean by +0.0 ± 0.4. `--graft` stays off by default.
 
 ## A sprint from our best optimized paper: `314-optimized-start` (#314)
