@@ -76,9 +76,9 @@ test('--graft: what it refuses', { skip }, () => {
     assert.match(r.stderr, pattern, name);
     assert.ok(!existsSync(join(d, 'state.txt')), name);
   };
-  refused('donors', ['--graft', '60'], /--graft W and --donors <dir> together/);
-  refused('weight', ['--donors', donors], /--graft W and --donors <dir> together/);
-  refused('gen', [...without(args, '--genome'), '--genome', 'gen'], /--graft with --genome list/);
+  refused('donors', ['--graft', '60'], /--graft W or --join W, and --donors <dir> together/);
+  refused('weight', ['--donors', donors], /--graft W or --join W, and --donors <dir> together/);
+  refused('gen', [...without(args, '--genome'), '--genome', 'gen'], /--graft and --join with --genome list/);
   refused('half', ['--graft', '2.5', '--donors', donors], /usage/);
   // a run that continues: no --graft of its own, and only with the donors it started with
   const d = join(tmp, 'graft-resume'), moved = join(tmp, 'graft-moved');

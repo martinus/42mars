@@ -455,7 +455,9 @@ int main(int argc, char **argv) {
     else if (!strcmp(a, "--distance")) rules.min_distance = (uint32_t)u;
     else usage();
   }
-  if (!opponents || !nf || !panel_n || !children || !rounds || !confirm_rounds || rules.max_length > GENOME_MAX) usage();
+  if (!opponents || !nf || !panel_n || !children || !rounds || !confirm_rounds || rules.max_length > GENOME_MAX ||
+      rules.core_size <= 2 * rules.max_length)
+    usage();
   // --damage: --write, one warrior, no --json, no donors; --write otherwise only with --donors
   if ((damage_k && (!write_dir || nf != 1 || json || donors_dir)) || (write_dir && !damage_k && !donors_dir)) usage();
   if (donors_dir && !changes_given) use[GRAFT] = 1;
