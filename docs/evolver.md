@@ -2022,3 +2022,35 @@ The two best, each benched by itself (`tools/tournament.mjs warriors/koenigstuhl
 - **A stone joined to a paper does what a second paper does against papers.** It turns losses into ties (23.5 losses per 100 rounds down to 12.8), and the wins go down (10.6 to 8.5). The stone's processes are the ones the opponent's paper overruns, so it gets ties where the paper alone lost, not kills.
 - **It costs against scanners and stones**, 7 points each for join 163, more than it gains against papers: on the whole hill both are under their parent, where the best paper join of Unruly Bumblebee was 6.9 above it (#327).
 - **By rule 1 of #332 it is step 2**: 10 confirmed children is not fewer than 3. The sprint (`experiments/332-join-scanners.json`, the 13 papers of #327 as the control arm, the 40 as the other) starts from the djinn, which had no confirmed child here, so a drop is the likely end; its rule drops at z ≤ 0 after the first seed, about 3 hours.
+
+## Joins with scanners and stones in a run: `332-join-scanners` (#332, step 2)
+
+5th December 2026, a sprint of the lab (`experiments/332-join-scanners.json`): 16 islands from Wobbly Djinn III, optimized on lists, `42evolve` of a8b8624, seed 621. The odd islands have `--join 60 --donors` with the 13 papers of #327 (the control), the even islands `--join 60` with the 40 scanners and stones of step 1.
+
+```sh
+node tools/lab.mjs verdict 332-join-scanners
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 332-join-scanners-621 | 25 | papers | 8 | 161.5 | 1.6 | 163.2 (Tiny Troll III, island 3) |  |  |  |
+| 332-join-scanners-621 | 25 | scanners | 8 | 159.9 | 0.2 | 160.1 (Infinite Werewolf III, island 10) | −1.5 | 0.59 | −2.61 |
+
+The sprint stopped at batch 25 by its rule (every arm at z ≤ −2), 1.6 hours.
+
+- **The joins enter, and stay at the start.** The scanner arm made 2,141 join children, 46 entered a list (2.1%); the paper arm 1,808 and 43 (2.4%). In 3 of the 8 scanner islands the best warrior carries a join (by its ancestors in `events.jsonl`), each a scanner of 4 or 5 lines: Cranky Mongoose VI (island 6), Restless Gremlin (14), Eternal Bomber XXXIII (16). None of the 40 stones, which gave all 10 confirmed children of step 1. Those three islands score 160.0, 160.0 and 159.9, the five without a join 159.5 to 160.1: the djinn is 159.7. In the paper arm the 4 islands whose best carries a join are the 4 at 162.7 to 163.2, the 4 without one 159.7 to 160.2.
+- **Rule 3 of #332**, the best of the scanner arm and the best with a scanner on its line, benched by themselves at seeds 1 to 3, by kind at seed 1 (wins, losses and ties per 100 rounds against the 321 papers):
+
+| warrior | seeds 1 to 3 | mean | paper | mover | scanner | stone | other | wins, losses, ties against papers |
+|---|---|---|---|---|---|---|---|---|
+| Wobbly Djinn III, optimized (the start) | | 159.7 | 100.6 | 152.0 | 183.6 | 193.6 | 259.7 | 11.5, 22.3, 66.2 |
+| Quirky Werewolf VII (island 10, no join) | 160.1, 159.8, 160.3 | 160.1 | 103.4 | 151.8 | 180.2 | 194.1 | 264.0 | 14.2, 25.0, 60.8 |
+| Jumpy Kitten II (island 6, Cranky Mongoose VI) | 160.1, 159.6, 159.4 | 159.7 | 101.4 | 154.3 | 182.7 | 193.2 | 262.9 | 12.2, 22.9, 64.9 |
+| Pixelated Panther (island 14, Restless Gremlin) | 159.9, 160.0, 159.3 | 159.7 | 101.1 | 152.9 | 183.8 | 193.4 | 258.2 | 12.1, 23.2, 64.6 |
+
+  4.7 points under Humble Lemur VI's 164.4. The scanners joined to the djinn add 0.6 wins against papers per 100 rounds, within the noise, where Keen Weasel VIII has 10.7 and the hill's best 20 score 151.2 against papers. Our scanners score about 54 against papers alone (#281), so a part that wins there is not among our warriors.
+- **No `--optimize` for the best of the experiment**, Tiny Troll III (163.2, control arm): it is a join of two papers from the same sprint as Keen Weasel VIII, and the search left both Keen Weasel VIII (±0) and Humble Lemur VI (+0.1) where they were.
+
+**Verdict: drop.** With scanners and stones as donors the islands score 1.5 ± 0.6 under those with papers (z = −2.61) and stay at the start. `join` with a part of another kind gives nothing that a run keeps; #332 is closed.
+
+What next: the donors of another family than the heron are no better, but heron descendants tuned against papers are. `42spectrum --changes join` on the djinn with the 16 `best.red` of #184's paper arm as donors gave 58 confirmed better children of 400 (11 with the 13 papers of #327), the best, with Unstable Raccoon IV, 163.9 against the 1,107 at seeds 1 to 3, 0.8 above the best with the heron. Still 12.0 wins against papers per 100 rounds: a better start, not a counter to papers. #337 runs it as a sprint (`experiments/337-join-tuned.json`).
