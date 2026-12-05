@@ -1,0 +1,15 @@
+{
+  "issue": 332,
+  "name": "join-scanners",
+  "question": "From Wobbly Djinn III, optimized, on lists, do islands with --join 60 whose donors are 40 of our scanners and stones of 3 to 26 lines score more against the whole '94 hill than islands with --join 60 whose donors are our 13 papers of #327 (+2.4 +- 0.3 over plain in 327-join)? A second paper turns losses against papers into ties, never into wins; a second part of another kind might win there. Step 1 (42spectrum --changes join with the 40) gave 10 confirmed better join children of 1,200, all of Unruly Bumblebee (up to +1.6), none of Wobbly Djinn III, optimized or Brazen Kernel III, optimized; with the papers it was 222. Rule 3 of #332 benches the best warrior of the scanner arm against Humble Lemur VI's 164.4 and counts the islands whose best warrior carries a donor that is not a paper.",
+  "bed": "sprint",
+  "commit": "a8b8624",
+  "start": "warriors/evolved/94nop/wobbly-djinn-iii-optimized.red",
+  "base": ["--opponents", "warriors/koenigstuhl/94nop", "--islands", "16", "--island-panels", "own", "--migrate", "0", "--genome", "list", "--changes", "opcode=81,modifier=81,a-mode=54,b-mode=54,a-operand=108,b-operand=108,org=27,replace=27,insert=100,delete=100,duplicate=70,move=70,crossover-insert=60,crossover-replace=60"],
+  "arms": [
+    { "name": "papers", "options": "--join 60 --donors /home/martinus/42evolve.lab/join-327/donors" },
+    { "name": "scanners", "options": "--join 60 --donors /home/martinus/42evolve.lab/join-332/donors" }
+  ],
+  "seeds": [621, 622],
+  "budgetHours": 7.8
+}

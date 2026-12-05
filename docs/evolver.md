@@ -1993,3 +1993,32 @@ By step 2 of the lab Keen Weasel VIII gets the `--optimize` search: the job `lab
 The search took **0 steps**. In 90 minutes it tried all 43 constants and all 360 fields and 272 pairs, 675 tries, 370 with a candidate left after the last stage of the race, and none of them held: 166.8 against the panel and 173.1 against the holdout at the start and at the end. Against the 1,107 at seeds 1 to 3 it stays 164.5, 164.2, 163.9, **±0**. A warrior that the join arm evolved for 50 batches leaves the search nothing, as Humble Lemur VI (+0.1, #323) did: 7.5 points for Brazen Kernel III (#309) remain the exception, and Keen Weasel VIII stays out of `warriors/`.
 
 **Verdict: keep.** `--join 60 --donors` with our papers moves the mean by +2.4 ± 0.3 from Wobbly Djinn III, optimized. `join` stays off by default until a confirmation run, which waits for Martin.
+
+## Joins with scanners and stones: `42spectrum --changes join` (#332, step 1)
+
+5th December 2026. #327 found that a second paper joined to a paper turns losses against papers into ties and never into wins. #332 asks whether a second part of another kind does better: the same change `join`, with the donors 40 warriors of `warriors/evolved/94nop/` that `tools/hill-kinds.mjs` measures as scanners (24) or stones (16), 3 to 26 lines (without Rusty Tardigrade XII, 54 lines). Step 1 as #327's: the three papers of #327 and Humble Lemur VI, 400 children each, `42spectrum` of a8b8624 as the job `lab-332-spectrum` (`~/42evolve.lab/join-332/`), 5 minutes.
+
+```sh
+42spectrum --opponents warriors/koenigstuhl/94nop --changes join --donors <40 scanners and stones> --panel 100 --children 400 --rounds 50 --seed 7 --write <dir> <warrior.red>
+```
+
+| warrior | applied | fatal | worse | same | better | confirmed | of those, the donor runs | mean Δ |
+|---|---|---|---|---|---|---|---|---|
+| Wobbly Djinn III, optimized | 400 | 1.5% | 74.8% | 23.5% | 0.2% | 0 | | −5.6 |
+| Brazen Kernel III, optimized | 400 | 2.2% | 90.5% | 7.2% | 0.0% | 0 | | −7.1 |
+| Unruly Bumblebee | 400 | 0.8% | 25.0% | 49.0% | 25.2% | 10 (+1.0 to +1.6) | 10 | −0.9 |
+| Humble Lemur VI | 261 | 20.7% | 78.9% | 0.4% | 0.0% | 0 | | −13.7 |
+
+The 10 confirmed children all have a stone as donor: Salty Gecko 3, Hollow Termite CXXX 2, Twisted Jackal II 2, Nocturnal Kitten XLI, Humble Sloth V, Quirky Puffin 1 each. None has a scanner. With the papers as donors it was 222 confirmed of 1,134, 11 of them of the djinn (#327).
+
+The two best, each benched by itself (`tools/tournament.mjs warriors/koenigstuhl/94nop --rounds 100 --seed <s> --bench <file>`, seeds 1 to 3), and by kind (seed 1; wins, losses and ties per 100 rounds against the 321 papers):
+
+| warrior | seeds 1 to 3 | mean | paper | mover | scanner | stone | other | wins, losses, ties against papers |
+|---|---|---|---|---|---|---|---|---|
+| Unruly Bumblebee (the parent) | 152.3, 151.7, 151.7 | 151.9 | 97.7 | 150.1 | 169.7 | 183.2 | 256.4 | 10.6, 23.5, 65.9 |
+| join 343: Twisted Jackal II, 3,663 cells | 151.8, 151.3, 151.7 | 151.6 | 101.8 | 151.3 | 166.6 | 179.0 | 257.1 | 9.2, 16.5, 74.3 |
+| join 163: Humble Sloth V, 3,311 cells | 150.3, 149.8, 150.6 | 150.2 | 104.2 | 149.8 | 162.3 | 175.9 | 257.9 | 8.5, 12.8, 78.7 |
+
+- **A stone joined to a paper does what a second paper does against papers.** It turns losses into ties (23.5 losses per 100 rounds down to 12.8), and the wins go down (10.6 to 8.5). The stone's processes are the ones the opponent's paper overruns, so it gets ties where the paper alone lost, not kills.
+- **It costs against scanners and stones**, 7 points each for join 163, more than it gains against papers: on the whole hill both are under their parent, where the best paper join of Unruly Bumblebee was 6.9 above it (#327).
+- **By rule 1 of #332 it is step 2**: 10 confirmed children is not fewer than 3. The sprint (`experiments/332-join-scanners.json`, the 13 papers of #327 as the control arm, the 40 as the other) starts from the djinn, which had no confirmed child here, so a drop is the likely end; its rule drops at z ≤ 0 after the first seed, about 3 hours.
