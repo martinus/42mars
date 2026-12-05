@@ -670,7 +670,8 @@ int main(int argc, char **argv) {
     for (uint32_t j = 0; j < pn; j++) parent2 += points(v[j].s, confirm_rounds);
     parent2 /= pn;
     pos = pn;
-    char grafts[4096] = "";
+    static char grafts[1 << 16]; // a line per confirmed graft or join child: 208 of one warrior in #327
+    grafts[0] = 0;
     for (int k = 0; k < KINDS; k++)
       for (uint32_t c = 0; c < children; c++) {
         const uint32_t at = 1 + (uint32_t)k * children + c;
