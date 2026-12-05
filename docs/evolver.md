@@ -1868,3 +1868,22 @@ The old two stages built on the branch gave the events of the lab's search on Sc
 | Wobbly Djinn III | 371 (45 of 90 minutes) | 1, yes | 719,140 | 497,190 | 1.45× | 11,891 / 2,674 / 1,449 / 1,067 |
 
 No step was missed. On our papers, the warriors the lab optimizes now, a search plays 1.4 to 1.5 times fewer rounds; on Iron Mole XIII, where only 2% of the candidates were ahead after 20 rounds, the first stage was 82% of the search and stays. The first stage is now about half of the rounds of a paper's search: what is left to gain is there, and a shorter first stage drops more of the real steps (at 20 rounds a step of +1.5 is behind 1 time in 5). Wall time follows the rounds; the searches here shared the machine with the lab and are not timed. The events: `optimize-try` has `left` (the candidates after each stage but the last) and `rounds`.
+
+## Two of our papers in one warrior: Twin under `--optimize` (#323, step 1)
+
+5th December 2026. Twin (`warriors/twin.red`) is Wobbly Djinn III, optimized and Scarlet Heron, both unchanged: a boot of 10 `MOV`s copies the heron 2,000 cells away, then `SPL` to the djinn and `JMP` to the copy. 161.9, 161.6 and 161.6 against the 1,107 at seeds 1 to 3 (a mean of 161.7, 2.1 above our best paper); the hand tests that led to it are on #323. The constants of both parts were tuned for each alone, so step 1 lets `--optimize` tune them together, as the job `lab-323-optimize` (`42evolve` of 173d57f, with the stages of the section above), 90 minutes, log `~/42evolve.lab/optimize-323/log.txt`:
+
+```sh
+42evolve opt-323-twin --optimize twin.red --opponents warriors/koenigstuhl/94nop --panel 200 --rounds 200 --seed 1 --threads 32 --optimize-moves constants,fields,pairs
+```
+
+It took 1 step, a constant of the heron: the distance of its first copy (`SPL.B @0, }2338` to `}2339`), 163.1 to 164.3 against the panel, 169.3 to 170.4 against the holdout. The 90 minutes ended in the first pass, among the `pairs`, after 627 positions (33 `constants`, 236 `fields`, 358 `pairs`) and 20,067 candidates. Against the 1,107 (`tools/hill-kinds.mjs --bench`, by kind at seed 1; wins, losses and ties per 100 rounds against the 321 papers):
+
+| warrior | seeds 1 to 3 | paper | mover | scanner | stone | other | wins, losses, ties against papers |
+|---|---|---|---|---|---|---|---|
+| Twin | 161.9, 161.6, 161.6 | 113.2 | 161.6 | 174.4 | 189.2 | 270.6 | 11.5, 9.9, 78.6 |
+| Twin, optimized | 162.6, 162.3, 162.9 | 113.2 | 162.5 | 174.9 | 190.6 | 268.3 | 11.8, 10.4, 77.8 |
+
+T = +0.9. The one step is worth about what the steps of the searches on single papers were (+0.8 on Wobbly Djinn III, #314), against stones and movers; against papers nothing moved. The two parts did not need each other's constants: the 9 points Twin loses to the djinn against scanners stay.
+
+**Verdict: rule 2.** T is under the +1 of rule 1, so the optimized Twin does not go into `warriors/`, and step 2, the sprint `323-twin-sprint`, starts from Twin as it is, against a control from Wobbly Djinn III, optimized.

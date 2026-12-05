@@ -1,0 +1,13 @@
+{
+  "issue": 323,
+  "name": "twin-sprint",
+  "question": "From Twin (Wobbly Djinn III, optimized and Scarlet Heron, the heron copied 2,000 cells away; 161.7 against the 1,107, the mean of seeds 1 to 3), do 8 islands of a sprint climb 2 points or more past their start, as M at batch 50 or as the best island benched by itself, where sprints from either part alone stayed where they started (#314)? Step 1, --optimize on Twin, took one step for +0.9 (under the +1 of rule 1), so the arm starts from Twin as it is (rule 2). The control starts from Wobbly Djinn III, optimized (159.6). No verdict by the sprint's rule: the head start alone would keep the arm; rule 3 of #323 decides.",
+  "bed": "sprint",
+  "commit": "681f1f9",
+  "arms": [
+    { "name": "djinn", "options": "", "start": "warriors/evolved/94nop/wobbly-djinn-iii-optimized.red" },
+    { "name": "twin", "options": "", "start": "warriors/twin.red" }
+  ],
+  "seeds": [601],
+  "rule": "none"
+}
