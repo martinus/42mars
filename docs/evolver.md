@@ -1951,3 +1951,43 @@ The best confirmed child of each warrior, benched by itself (`tools/tournament.m
 - **A join drawn at random beats the join by hand.** The djinn with the heron at 4,134 cells is 163.1, 1.4 above Twin (the same two parts at 2,000) and 1.3 under Humble Lemur VI, which a sprint made from Twin. By hand #323 had 158.7 at 4,000 cells: 134 cells further it is 4.4 more, so the distance matters and not smoothly, as #323 found, and it is worth drawing.
 - **The weaker the paper, the more a second one gives.** Unruly Bumblebee, 11 points under the djinn on the panel, gets a better child from half of its joins and gains 6.9 against the 1,107 from the best; the djinn from 2.8% and 3.5.
 - **222 of 1,134 confirmed, all with a donor that runs.** Graft had 3 of 1,200 (#308). By rule 1 of #327 that is step 2: a sprint from Wobbly Djinn III, optimized with `--join 60 --donors` against the same without (`experiments/327-join.json`), on lists, as `308-graft`.
+
+## Joins in a run: `327-join` (#327, step 2)
+
+5th December 2026, a sprint of the lab (`experiments/327-join.json`): 16 islands from Wobbly Djinn III, optimized on lists, to batch 50, seeds 611 and 612. The even islands have `--join 60 --donors` with the 13 papers of step 1, the odd islands the same weights without it.
+
+```sh
+node tools/lab.mjs verdict 327-join
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 327-join-611 | 25 | plain | 8 | 159.6 | 0.5 | 160.1 (Jolly Kobold, island 15) |  |  |  |
+| 327-join-611 | 25 | join | 8 | 161.9 | 1.7 | 163.8 (Lunar Walrus V, island 14) | +2.3 | 0.61 | +3.85 |
+| 327-join-611 | 50 | plain | 8 | 159.6 | 0.4 | 160.1 (Itchy Mongoose VII, island 3) |  |  |  |
+| 327-join-611 | 50 | join | 8 | 162.3 | 1.1 | 163.0 (Grim Phantom V, island 4) | +2.6 | 0.41 | +6.46 |
+| 327-join-612 | 25 | plain | 8 | 159.9 | 0.4 | 160.3 (Whirling Goblin III, island 11) |  |  |  |
+| 327-join-612 | 25 | join | 8 | 161.5 | 1.2 | 163.5 (Lone Weasel III, island 4) | +1.6 | 0.44 | +3.71 |
+| 327-join-612 | 50 | plain | 8 | 160.0 | 0.2 | 160.2 (Quantum Dingo, island 1) |  |  |  |
+| 327-join-612 | 50 | join | 8 | 162.2 | 1.3 | 164.6 (Keen Weasel VIII, island 4) | +2.2 | 0.46 | +4.73 |
+
+Both seeds ran to batch 50, 6.3 hours together; the two sprints give +2.4 ± 0.31 (z = +7.84).
+
+- **The evolver builds the join by itself.** By rule 3 of #327: in 14 of the 16 join islands all three of the top 3 have a join on their line, in the other 2 none (island 8 of seed 611 let no join into its list, island 10 of 612 one). The plain arm stayed at its start (M 159.6 and 160.0, the djinn 159.6). Joins are rarely kept: 6,392 join children (4.2% of the children of the arm), 97 entered the list, 1.5%, against 12.5% of all children. But a join that enters stays on top.
+- **Mostly Scarlet Heron again.** The best of each join island carries the heron in 10 of the 14 (by the donor whose lines match the most), Polite Wombat VII in 2, Humble Locust VII in 1, and in 1 only a third of any donor's lines are left. In step 1 the heron was the donor of all three best children.
+- **As good as the join by hand and its sprint, not better.** M of the join arm (162.3, 162.2) is 1.1 under the sprint from Twin (163.4), which started with the join made. The best of the arm, Keen Weasel VIII (seed 612, island 4, batch 49, 90 lines), benched by itself: 164.5, 164.2 and 163.9 at seeds 1 to 3, a mean of **164.2**, 0.2 under Humble Lemur VI (164.4). Lunar Walrus V (seed 611, island 14) gives 163.8, 163.4, 163.5. Neither goes into `warriors/evolved/`.
+- **All 96 warriors on top of the islands are papers**, in both arms and both seeds (`tools/run-report.mjs`), as in every sprint from a paper so far.
+
+By kind (`tools/hill-kinds.mjs --bench`, seed 1; wins, losses and ties per 100 rounds against the 321 papers):
+
+| warrior | all | paper | mover | scanner | stone | other | wins, losses, ties against papers |
+|---|---|---|---|---|---|---|---|
+| Wobbly Djinn III, optimized (the start) | 159.7 | 100.6 | 152.0 | 183.6 | 193.6 | 259.7 | 11.5, 22.3, 66.2 |
+| Humble Lemur VI (#323) | 164.5 | 112.6 | 160.6 | 181.2 | 194.1 | 270.8 | 11.9, 11.2, 76.8 |
+| Keen Weasel VIII (join, seed 612, island 4) | 164.5 | 112.2 | 162.1 | 183.3 | 192.6 | 268.3 | 10.7, 9.3, 79.9 |
+
+Keen Weasel VIII and Humble Lemur VI came to the same place by two roads: a second paper turns losses against papers into ties (22.3 losses per 100 rounds down to 9.3), never into wins (10.7). The hill's best 20 score 151.2 against papers (#281), 39 more. A second paper does not get there; a second part that wins against papers would have to be of another kind.
+
+By step 2 of the lab Keen Weasel VIII gets the `--optimize` search: the job `lab-327-optimize` (90 minutes, `--optimize-moves constants,fields,pairs`), log `~/42evolve.lab/optimize-327-weasel/log.txt`.
+
+**Verdict: keep.** `--join 60 --donors` with our papers moves the mean by +2.4 ± 0.3 from Wobbly Djinn III, optimized. `join` stays off by default until a confirmation run, which waits for Martin.
