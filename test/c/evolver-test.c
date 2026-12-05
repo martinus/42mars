@@ -296,6 +296,83 @@ static void test_join(void) {
   }
 }
 
+// --mutable (#339): genomes with some lines held still (each line with the
+// chance 1/2, at least one of either). Every kind of change, crossover with
+// another such genome, leaves the held lines as they were and in their
+// order, each with its reference to a held line (the B value tags it), with
+// no new line between two held lines next to each other, and
+// the start on its line when that line is held; the lines that may change
+// do change; the state form keeps which lines are held.
+static void held_genome(genome *g, rng *r, uint32_t len) {
+  genome_random(g, r, CORE, len);
+  uint32_t held[GENOME_MAX], n = 0;
+  for (uint32_t i = 0; i < len; i++) g->g[i].fixed = (uint16_t)rng_below(r, 2);
+  g->g[rng_below(r, len)].fixed = 0;
+  g->g[rng_below(r, len)].fixed = 1;
+  for (uint32_t i = 0; i < len; i++)
+    if (g->g[i].fixed) held[n++] = i;
+  for (uint32_t i = 0; i < len; i++)
+    if (g->g[i].fixed) g->g[i].aref = 1, g->g[i].a = held[rng_below(r, n)], g->g[i].bref = 0, g->g[i].b = 1000 + i;
+}
+
+static void test_mutable(void) {
+  rng r = rng_seed(39, 3, 39);
+  uint32_t applied = 0, changed = 0;
+  for (int round = 0; round < 400; round++) {
+    genome a, b, c, back;
+    const uint32_t len = 2 + rng_below(&r, 40), max = len + rng_below(&r, 3) * 10;
+    held_genome(&a, &r, len);
+    held_genome(&b, &r, 2 + rng_below(&r, 40));
+    uint32_t held[GENOME_MAX], n = 0;
+    for (uint32_t i = 0; i < len; i++)
+      if (a.g[i].fixed) held[n++] = i;
+    for (int kind = 0; kind < CH_COUNT; kind++) {
+      c = a;
+      if (!genome_change(&c, &b, &r, CORE, max, kind)) {
+        CHECK(!memcmp(&c, &a, sizeof a), "%s did not apply and changed the genome", genome_change_name(kind));
+        continue;
+      }
+      applied++;
+      changed += genome_hash(&c, CORE) != genome_hash(&a, CORE);
+      CHECK(valid(&c, max), "%s gave an invalid genome", genome_change_name(kind));
+      CHECK(genome_held(&c) == n, "%s: %u lines held, not %u", genome_change_name(kind), genome_held(&c), n);
+      for (uint32_t i = 0, k = 0; i < c.len && k < n; i++) {
+        if (!c.g[i].fixed) continue;
+        const gene *x = &c.g[i], *y = &a.g[held[k++]];
+        CHECK(x->op == y->op && x->mod == y->mod && x->am == y->am && x->bm == y->bm && !x->bref && x->b == y->b && x->aref,
+              "%s changed a held line", genome_change_name(kind));
+        CHECK(x->aref && c.g[x->a].fixed && c.g[x->a].b == a.g[y->a].b, "%s moved the reference of a held line",
+              genome_change_name(kind));
+      }
+      for (uint32_t i = 0, k = 0; i + 1 < c.len; i++) // held lines next to each other stay so: nothing comes between
+        if (c.g[i].fixed) {
+          k++;
+          if (k < n && held[k] == held[k - 1] + 1)
+            CHECK(c.g[i + 1].fixed, "%s put a line between two held lines", genome_change_name(kind));
+        }
+      if (a.g[a.start].fixed)
+        CHECK(c.g[c.start].fixed && c.g[c.start].b == a.g[a.start].b, "%s moved a start held still", genome_change_name(kind));
+      char text[GENOME_SAVE_MAX];
+      genome_save(&c, text, sizeof text);
+      CHECK(genome_load(&back, text, CORE, 0) == 0 && back.len == c.len && !memcmp(back.g, c.g, c.len * sizeof *c.g),
+            "the state form lost which lines are held");
+    }
+  }
+  CHECK(changed > applied / 2, "only %u of %u changes changed a warrior", changed, applied);
+  uint8_t mut[GENOME_MAX];
+  CHECK(genome_mutable_parse("0-3,7", mut) == 0 && mut[0] && mut[3] && !mut[4] && mut[7] && !mut[8], "0-3,7 read wrong");
+  const char *bad[] = {"", "3-1", "1-256", "1,", "a", "1-", "-1", "1--2", "2 3"};
+  for (size_t i = 0; i < sizeof bad / sizeof *bad; i++)
+    CHECK(genome_mutable_parse(bad[i], mut) != 0, "--mutable '%s' read", bad[i]);
+  genome g;
+  tagged(&g, 8);
+  genome_mutable_parse("2-4,7", mut);
+  CHECK(genome_hold(&g, mut) == 0 && genome_held(&g) == 4 && g.g[1].fixed && !g.g[2].fixed && g.g[5].fixed && !g.g[7].fixed,
+        "genome_hold held the wrong lines");
+  genome_mutable_parse("2-8", mut);
+  CHECK(genome_hold(&g, mut) != 0, "a line past the end held");
+}
+
 static void test_breed(void) {
   rng r = rng_seed(7, 8, 9);
   genome p1, p2, c;
@@ -736,6 +813,7 @@ int main(void) {
   test_duplicate_and_crossover();
   test_graft();
   test_join();
+  test_mutable();
   test_breed();
   test_text();
   test_hash();

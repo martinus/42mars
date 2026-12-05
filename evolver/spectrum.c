@@ -39,6 +39,11 @@
 // (genome_join()); a confirmed one is played with the watch too: does the
 // donor run? With --write it goes there as <warrior>-join-<n>.red.
 //
+// --mutable from-to,... (#339): only these lines of each warrior change
+// (lines counted from 0, the others held still as 42evolve --mutable holds
+// them; not with graft or join). --write <dir> without --damage also keeps
+// every confirmed child of the other kinds, as <warrior>-<kind>-<n>.red.
+//
 //   42spectrum --damage K --write <dir> [--damaged 16] ... <warrior.red>
 //
 // writes damaged copies of one warrior instead (#275): of --children
@@ -240,6 +245,33 @@ typedef struct {
   uint32_t from, k; // the live part
 } donor;
 
+// A file name of a child: the warrior's name in lower case, other characters
+// as '-', then "-<kind>-<n>.red".
+static void child_path(char *path, size_t size, const char *dir, const char *pname, const char *kind, uint32_t n) {
+  char file[64];
+  size_t f = 0;
+  for (const char *p = pname; *p && f + 1 < sizeof file; p++)
+    file[f++] = (*p >= 'A' && *p <= 'Z') ? (char)(*p - 'A' + 'a') : (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') ? *p : '-';
+  file[f] = 0;
+  snprintf(path, size, "%s/%s-%s-%u.red", dir, file, kind, n);
+}
+
+// --write: a confirmed child of a kind of genome_change() goes to dir.
+static void write_child(const genome *g, const char *kind, uint32_t n, double d2, const char *pname,
+                        const m42_rules *rules, const char *dir) {
+  char path[4096], text[GENOME_MAX * 48 + 64];
+  child_path(path, sizeof path, dir, pname, kind, n);
+  FILE *out = fopen(path, "w");
+  if (!out) {
+    fprintf(stderr, "42spectrum: cannot write %s\n", path);
+    exit(1);
+  }
+  genome_text(g, rules->core_size, text, sizeof text);
+  fprintf(out, ";redcode-94\n;name %s %s %u\n;strategy 42spectrum: one change %s, %+.1f against the panel, confirmed\n%s",
+          pname, kind, n, kind, d2, text);
+  fclose(out);
+}
+
 // A confirmed graft child: does its grafted part (k lines from `at`) run in
 // the rounds of lines_used()? A line into `report`; with `dir` the child
 // goes there as <warrior>-graft-<n>.red. A join child (`distance` not 0):
@@ -262,12 +294,8 @@ static void graft_report(const genome *g, const m42_warrior *w, const donor *d, 
     snprintf(report + len, size - len, "  graft child %u: %s, %u lines at %u, %+.1f confirmed; the part runs in %u of %u rounds\n",
              n, d->name, k, at, d2, best, no);
   if (!dir) return;
-  char path[4096], file[64], text[GENOME_MAX * 48 + 64];
-  size_t f = 0;
-  for (const char *p = pname; *p && f + 1 < sizeof file; p++)
-    file[f++] = (*p >= 'A' && *p <= 'Z') ? (char)(*p - 'A' + 'a') : (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') ? *p : '-';
-  file[f] = 0;
-  snprintf(path, sizeof path, "%s/%s-%s-%u.red", dir, file, distance ? "join" : "graft", n);
+  char path[4096], text[GENOME_MAX * 48 + 64];
+  child_path(path, sizeof path, dir, pname, distance ? "join" : "graft", n);
   FILE *out = fopen(path, "w");
   if (!out) {
     fprintf(stderr, "42spectrum: cannot write %s\n", path);
@@ -289,7 +317,7 @@ static void usage(void) {
   fprintf(stderr, "usage: 42spectrum --opponents <dir> [--panel 40] [--children 250] [--rounds 50] [--confirm-rounds 200]\n"
                   "         [--seed 1] [--threads N] [--json out.json] [--changes name,name,...]\n"
                   "         [--size --cycles --processes --length --distance]\n"
-                  "         [--donors <dir> [--write <dir>]] <warrior.red> ...\n"
+                  "         [--donors <dir>] [--mutable from-to,...] [--write <dir>] <warrior.red> ...\n"
                   "       42spectrum --damage K --write <dir> [--damaged 16] [the options above] <warrior.red>\n");
   exit(2);
 }
@@ -402,7 +430,8 @@ typedef struct {
 
 int main(int argc, char **argv) {
   m42_rules rules = m42_rules_94();
-  const char *opponents = 0, *json = 0, *write_dir = 0, *donors_dir = 0;
+  const char *opponents = 0, *json = 0, *write_dir = 0, *donors_dir = 0, *mutable_lines = 0;
+  uint8_t mut[GENOME_MAX];
   uint32_t panel_n = 40, children = 250, rounds = 50, confirm_rounds = 200, threads = 0, damage_k = 0, damaged = 16;
   uint64_t seed = 1;
   const char *files[64];
@@ -425,6 +454,10 @@ int main(int argc, char **argv) {
     else if (!strcmp(a, "--damaged") && u >= 1 && u <= 99) damaged = (uint32_t)u;
     else if (!strcmp(a, "--write")) write_dir = v;
     else if (!strcmp(a, "--donors")) donors_dir = v;
+    else if (!strcmp(a, "--mutable")) {
+      if (genome_mutable_parse(v, mut)) usage();
+      mutable_lines = v;
+    }
     else if (!strcmp(a, "--panel")) panel_n = (uint32_t)u;
     else if (!strcmp(a, "--children")) children = (uint32_t)u;
     else if (!strcmp(a, "--rounds")) rounds = (uint32_t)u;
@@ -458,9 +491,14 @@ int main(int argc, char **argv) {
   if (!opponents || !nf || !panel_n || !children || !rounds || !confirm_rounds || rules.max_length > GENOME_MAX ||
       rules.core_size <= 2 * rules.max_length)
     usage();
-  // --damage: --write, one warrior, no --json, no donors; --write otherwise only with --donors
-  if ((damage_k && (!write_dir || nf != 1 || json || donors_dir)) || (write_dir && !damage_k && !donors_dir)) usage();
+  // --damage: --write, one warrior, no --json, no donors; --write otherwise only with --donors or --mutable
+  if ((damage_k && (!write_dir || nf != 1 || json || donors_dir)) || (write_dir && !damage_k && !donors_dir && !mutable_lines))
+    usage();
   if (donors_dir && !changes_given) use[GRAFT] = 1;
+  if (mutable_lines && (use[GRAFT] || use[JOIN])) {
+    fprintf(stderr, "42spectrum: --mutable not with the changes graft and join\n");
+    return 2;
+  }
   if ((use[GRAFT] || use[JOIN]) && !donors_dir) {
     fprintf(stderr, "42spectrum: the changes graft and join need --donors <dir>\n");
     return 2;
@@ -502,6 +540,10 @@ int main(int argc, char **argv) {
     m42_warrior *w = assemble_file(files[i], &rules, 0);
     if (!w) return 1;
     genome_from_code(&parent[i], m42_warrior_code(w), m42_warrior_length(w), m42_warrior_start(w), core);
+    if (mutable_lines && genome_hold(&parent[i], mut)) {
+      fprintf(stderr, "42spectrum: --mutable %s: a line past the end of %s\n", mutable_lines, files[i]);
+      return 2;
+    }
     m42_warrior_text(w, M42_NAME, pname[i], sizeof pname[i]);
     m42_warrior_free(w);
   }
@@ -685,6 +727,7 @@ int main(int argc, char **argv) {
           if (k == GRAFT || k == JOIN)
             graft_report(&kid[at], mw[at], &dn[graft_donor[at]], graft_at[at], k == JOIN ? join_distance[at] : 0, c, d2,
                          pname[w], wm, wa, panel, live_n, seed, &rules, write_dir, &t[k].part_runs, grafts, sizeof grafts);
+          else if (write_dir) write_child(&kid[at], kind_name(k), c, d2, pname[w], &rules, write_dir);
         }
       }
     printf("\n%s (%u instructions): %.1f against %u panel warriors, %u rounds\n", pname[w], parent[w].len, parent_avg, pn,

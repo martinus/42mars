@@ -91,7 +91,9 @@ void event_start(run *r) {
     json_str(f, r->start_file[i], 1);
     fprintf(f, ",\"family\":\"%s\"}", name_noun(r->start_noun[i]));
   }
-  fputs("],\"donors\":", f); // --graft (#308), --join (#327): the donors and their live parts, the lines from .. from+lines-1
+  fputs("],\"mutable\":", f); // --mutable (#339): the lines of the start warriors that may change, "" all
+  json_str(f, p->mutable_lines, 0);
+  fputs(",\"donors\":", f); // --graft (#308), --join (#327): the donors and their live parts, the lines from .. from+lines-1
   json_str(f, p->donors, 0);
   fputs(",\"donorWarriors\":[", f);
   for (uint32_t i = 0; i < r->donor_n; i++) {

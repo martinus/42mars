@@ -70,6 +70,7 @@ static void usage(void) {
           "         [--reintroduce 0.02] [--init-length 10] [--seed 1] [--draw-seed S]\n"
           "         [--parents value|duel] [--start <dir>] [--changes name=weight,...] [--more-changes 35]\n"
           "         [--graft W] [--join W] --donors <dir> (with --genome list)\n"
+          "         [--mutable from-to,... (the lines of the start warriors that may change; --start, --genome list)]\n"
           "         [--panel-choice picked|random|kinds] [--pick-sample 300] [--panel-files a.red,b.red,...]\n"
           "         [--screen-members N] [--screen-stop z | --screen-check z] [--stage N (screen rounds; 0 none)]\n"
           "         [--fill | --no-fill] [--panel-rounds N] [--diversity all|panel] [--average all|panel]\n"
@@ -128,6 +129,8 @@ static const char *params_error(const params *p) {
   if (!p->gen && structure_kinds(&p->changes)) return STRUCTURE_NEEDS_GEN;
   if (!(p->graft || p->join) != !p->donors[0]) return "--graft W or --join W, and --donors <dir> together";
   if ((p->graft || p->join) && p->gen) return "--graft and --join with --genome list";
+  if (p->mutable_lines[0] && (!p->start[0] || p->gen || p->graft || p->join))
+    return "--mutable with --start and --genome list, not with --graft or --join";
   if (p->min_length > p->rules.max_length) return "--min-length at most --length";
   if (!(p->tie >= 0 && p->tie <= 3)) return "--tie-points 0 to 3";
   if (!p->learn_every || !p->learn_window || p->learn_window > 1000) return "--learn-every 1 or more, --learn-window 1 to 1000";
@@ -189,6 +192,15 @@ static int option_text(cli *c, const char *a, const char *v, double d, int *rc) 
   if (!strcmp(a, "--opponents")) snprintf(p->opponents, sizeof p->opponents, "%s", v);
   else if (!strcmp(a, "--start")) snprintf(p->start, sizeof p->start, "%s", v);
   else if (!strcmp(a, "--donors")) snprintf(p->donors, sizeof p->donors, "%s", v);
+  else if (!strcmp(a, "--mutable")) { // the lines of the start warriors that may change (#339)
+    uint8_t mut[GENOME_MAX];
+    if (strlen(v) >= sizeof p->mutable_lines || genome_mutable_parse(v, mut) != 0) {
+      fprintf(stderr, "42evolve: --mutable takes lines from 0 to %d as from-to,from-to,..., not '%s'\n", GENOME_MAX - 1, v);
+      *rc = 2;
+      return 1;
+    }
+    snprintf(p->mutable_lines, sizeof p->mutable_lines, "%s", v);
+  }
   else if (!strcmp(a, "--optimize")) c->optimize_file = v;
   else if (!strcmp(a, "--optimize-moves")) { // a comma list of constants, fields, pairs, field-pairs
     static const char *const names[] = {"constants", "fields", "pairs", "field-pairs"};
