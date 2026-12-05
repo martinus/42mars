@@ -222,6 +222,78 @@ static void test_graft(void) {
   }
 }
 
+// join (#327): a warrior of a file, as 42spectrum reads it (the test runs in
+// the repository's root).
+static int load_file(genome *g, const char *path) {
+  FILE *f = fopen(path, "rb");
+  if (!f) return 0;
+  static char src[1 << 16];
+  const size_t n = fread(src, 1, sizeof src - 1, f);
+  fclose(f);
+  m42_rules rules = m42_rules_94();
+  int status;
+  m42_warrior *w = m42_assemble_new(src, n, &rules, 0, 0, &status);
+  const int ok = w && m42_warrior_ok(w);
+  if (ok) genome_from_code(g, m42_warrior_code(w), m42_warrior_length(w), m42_warrior_start(w), CORE);
+  m42_warrior_free(w);
+  return ok;
+}
+
+// join (#327): Scarlet Heron joined to Wobbly Djinn III, optimized at
+// distance 2000 is Twin, written by hand (#323); on random genomes the
+// donor's lines and the parent's keep their references, the boot copies the
+// donor to `distance` cells after it and starts both.
+static void test_join(void) {
+  genome heron, djinn, twin, c;
+  CHECK(load_file(&heron, "warriors/evolved/94nop/scarlet-heron.red") &&
+            load_file(&djinn, "warriors/evolved/94nop/wobbly-djinn-iii-optimized.red") &&
+            load_file(&twin, "warriors/twin.red"),
+        "cannot read the warriors of Twin (run in the repository's root)");
+  c = djinn;
+  CHECK(genome_join(&c, &heron, 2000, CORE, 100) && genome_hash(&c, CORE) == genome_hash(&twin, CORE),
+        "the join of Scarlet Heron into Wobbly Djinn III, optimized is not Twin");
+  c = djinn;
+  CHECK(!genome_join(&c, &heron, 2000, CORE, 58) && !memcmp(&c, &djinn, sizeof c), "a join past the length applied");
+  CHECK(genome_join(&c, &heron, 2000, CORE, 59) && c.len == 59, "a join of exactly the length did not apply");
+  rng r = rng_seed(27, 3, 27);
+  genome a, b;
+  for (int round = 0; round < 2000; round++) {
+    const uint32_t len = 1 + rng_below(&r, 40), k = 1 + rng_below(&r, 30), dist = 100 + rng_below(&r, CORE - 200);
+    tagged(&a, len);
+    tagged(&b, k);
+    for (uint32_t i = 0; i < k; i++) b.g[i].b = 5000 + i;
+    b.start = rng_below(&r, 2) ? 0 : rng_below(&r, k);
+    const uint32_t need = len + 2 * k + 4 + (b.start != 0), max = rng_below(&r, 3) ? GENOME_MAX : need - 1 + rng_below(&r, 2);
+    c = a;
+    const int ok = genome_join(&c, &b, dist, CORE, max);
+    if (need > max) {
+      CHECK(!ok && !memcmp(&c, &a, sizeof a), "a join past max_length applied");
+      continue;
+    }
+    CHECK(ok && c.len == need && valid(&c, max), "a join gave an invalid genome");
+    for (uint32_t i = 0; i < k; i++)
+      CHECK(c.g[i].b == 5000 + i && c.g[i].aref && c.g[i].a == b.g[i].a, "the donor's line %u moved or lost its reference", i);
+    for (uint32_t i = 0; i < len; i++)
+      CHECK(tag(&c, k + i) == i && c.g[k + i].aref && c.g[k + i].a == k + a.g[i].a, "the parent's line %u moved", i);
+    const uint32_t boot = k + len, spl = boot + k, jmp = spl + 1 + (b.start != 0), src = jmp + 1, dst = src + 1;
+    CHECK(c.start == boot, "the start is not the boot");
+    m42_instruction code[GENOME_MAX];
+    genome_code(&c, CORE, code);
+    for (uint32_t j = 0; j < k; j++)
+      CHECK(code[boot + j].opcode == 0 && code[boot + j].modifier == 6 && code[boot + j].a_mode == 6 &&
+                code[boot + j].b_mode == 3 && boot + j + code[boot + j].a == src && boot + j + code[boot + j].b == dst,
+            "boot line %u is no MOV.I {src, <dst", j);
+    CHECK(code[spl].opcode == GENOME_SPL && (spl + code[spl].a) % CORE == k + a.start, "the SPL does not go to the parent's start");
+    if (b.start)
+      CHECK(code[spl + 1].opcode == 1 && code[spl + 1].a_mode == 0 && code[spl + 1].a == b.start &&
+                spl + 1 + code[spl + 1].b == dst,
+            "no ADD.AB #start, dst");
+    CHECK(code[jmp].opcode == 13 && code[jmp].a_mode == 2 && jmp + code[jmp].a == dst, "no JMP @dst");
+    CHECK(code[src].opcode == 12 && (src + code[src].a) % CORE == k, "src does not point behind the donor");
+    CHECK(code[dst].opcode == 12 && (dst + code[dst].b) % CORE == k + dist, "dst does not point behind the copy");
+  }
+}
+
 static void test_breed(void) {
   rng r = rng_seed(7, 8, 9);
   genome p1, p2, c;
@@ -661,6 +733,7 @@ int main(void) {
   test_rebuild();
   test_duplicate_and_crossover();
   test_graft();
+  test_join();
   test_breed();
   test_text();
   test_hash();

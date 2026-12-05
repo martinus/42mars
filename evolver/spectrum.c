@@ -33,6 +33,11 @@
 // among those the warrior executes in those rounds. A confirmed graft child
 // is played once more with the watch: does its grafted part run? With
 // --write, confirmed graft children go there as <warrior>-graft-<n>.red.
+// With --changes join (#327; also among others, never by default) a join
+// child is a donor drawn, whole, in front of the warrior, with a boot that
+// copies it --length to core size - --length cells away and starts both
+// (genome_join()); a confirmed one is played with the watch too: does the
+// donor run? With --write it goes there as <warrior>-join-<n>.red.
 //
 //   42spectrum --damage K --write <dir> [--damaged 16] ... <warrior.red>
 //
@@ -211,10 +216,11 @@ static int64_t seed_of(uint64_t seed, uint64_t salt, uint32_t j, const m42_rules
 // ---------------------------------------------------------------- graft (#308)
 
 #define GRAFT CH_COUNT       // the kind of a graft child here, after those of genome_change()
-#define KINDS (CH_COUNT + 1)
+#define JOIN (CH_COUNT + 1)  // the kind of a join child (#327)
+#define KINDS (CH_COUNT + 2)
 #define LIVE_OPPONENTS 20    // the panel warriors of the live part, one round each
 
-static const char *kind_name(int k) { return k == GRAFT ? "graft" : genome_change_name(k); }
+static const char *kind_name(int k) { return k == GRAFT ? "graft" : k == JOIN ? "join" : genome_change_name(k); }
 
 // The lines warrior w uses in one round against each of the n opponents
 // (genome_lines_used()), with the position seeds of the live part.
@@ -236,34 +242,46 @@ typedef struct {
 
 // A confirmed graft child: does its grafted part (k lines from `at`) run in
 // the rounds of lines_used()? A line into `report`; with `dir` the child
-// goes there as <warrior>-graft-<n>.red.
-static void graft_report(const genome *g, const m42_warrior *w, const donor *d, uint32_t at, uint32_t n, double d2,
-                         const char *pname, m42_ctx *m, const m42_watch *wa, m42_warrior *const *opp, uint32_t no,
-                         uint64_t seed, const m42_rules *rules, const char *dir, uint32_t *part_runs, char *report,
-                         size_t size) {
+// goes there as <warrior>-graft-<n>.red. A join child (`distance` not 0):
+// does the donor (the k = all lines from `at` = 0) run, as its copy? It goes
+// there as <warrior>-join-<n>.red.
+static void graft_report(const genome *g, const m42_warrior *w, const donor *d, uint32_t at, uint32_t distance,
+                         uint32_t n, double d2, const char *pname, m42_ctx *m, const m42_watch *wa,
+                         m42_warrior *const *opp, uint32_t no, uint64_t seed, const m42_rules *rules, const char *dir,
+                         uint32_t *part_runs, char *report, size_t size) {
   uint32_t exec[GENOME_MAX], used[GENOME_MAX], best = 0;
+  const uint32_t k = distance ? d->g.len : d->k;
   lines_used(m, wa, w, opp, no, seed, rules, exec, used);
-  for (uint32_t i = at; i < at + d->k; i++) best = exec[i] > best ? exec[i] : best;
+  for (uint32_t i = at; i < at + k; i++) best = exec[i] > best ? exec[i] : best;
   *part_runs += best > 0;
   const size_t len = strlen(report);
-  snprintf(report + len, size - len, "  graft child %u: %s, %u lines at %u, %+.1f confirmed; the part runs in %u of %u rounds\n",
-           n, d->name, d->k, at, d2, best, no);
+  if (distance)
+    snprintf(report + len, size - len, "  join child %u: %s, %u lines copied %u cells away, %+.1f confirmed; the donor runs in %u of %u rounds\n",
+             n, d->name, k, distance, d2, best, no);
+  else
+    snprintf(report + len, size - len, "  graft child %u: %s, %u lines at %u, %+.1f confirmed; the part runs in %u of %u rounds\n",
+             n, d->name, k, at, d2, best, no);
   if (!dir) return;
   char path[4096], file[64], text[GENOME_MAX * 48 + 64];
   size_t f = 0;
   for (const char *p = pname; *p && f + 1 < sizeof file; p++)
     file[f++] = (*p >= 'A' && *p <= 'Z') ? (char)(*p - 'A' + 'a') : (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') ? *p : '-';
   file[f] = 0;
-  snprintf(path, sizeof path, "%s/%s-graft-%u.red", dir, file, n);
+  snprintf(path, sizeof path, "%s/%s-%s-%u.red", dir, file, distance ? "join" : "graft", n);
   FILE *out = fopen(path, "w");
   if (!out) {
     fprintf(stderr, "42spectrum: cannot write %s\n", path);
     exit(1);
   }
   genome_text(g, rules->core_size, text, sizeof text);
-  fprintf(out, ";redcode-94\n;name %s graft %u\n;strategy 42spectrum --donors: %s, %u lines at line %u, an SPL to its start\n"
-               ";strategy %+.1f against the panel, confirmed; the part runs in %u of %u rounds\n%s",
-          pname, n, d->name, d->k, at, d2, best, no, text);
+  if (distance)
+    fprintf(out, ";redcode-94\n;name %s join %u\n;strategy 42spectrum --donors: join of %s, %u lines copied %u cells away\n"
+                 ";strategy %+.1f against the panel, confirmed; the donor runs in %u of %u rounds\n%s",
+            pname, n, d->name, k, distance, d2, best, no, text);
+  else
+    fprintf(out, ";redcode-94\n;name %s graft %u\n;strategy 42spectrum --donors: %s, %u lines at line %u, an SPL to its start\n"
+                 ";strategy %+.1f against the panel, confirmed; the part runs in %u of %u rounds\n%s",
+            pname, n, d->name, k, at, d2, best, no, text);
   fclose(out);
 }
 
@@ -378,7 +396,7 @@ enum { IDENTICAL, FATAL, WORSE, SAME, BETTER, CLASSES };
 
 typedef struct {
   uint32_t tried, applied, cls[CLASSES], confirmed, same_code; // same_code: identical because the code is
-  uint32_t part_runs; // graft: confirmed children whose grafted part runs
+  uint32_t part_runs; // graft, join: confirmed children whose grafted part (donor) runs
   double sum, best_confirmed;
 } tally;
 
@@ -390,7 +408,7 @@ int main(int argc, char **argv) {
   const char *files[64];
   uint32_t nf = 0;
   int use[KINDS], changes_given = 0;
-  for (int k = 0; k < KINDS; k++) use[k] = k != GRAFT;
+  for (int k = 0; k < KINDS; k++) use[k] = k != GRAFT && k != JOIN;
   for (int i = 1; i < argc; i++) {
     const char *a = argv[i];
     if (a[0] != '-') {
@@ -441,8 +459,8 @@ int main(int argc, char **argv) {
   // --damage: --write, one warrior, no --json, no donors; --write otherwise only with --donors
   if ((damage_k && (!write_dir || nf != 1 || json || donors_dir)) || (write_dir && !damage_k && !donors_dir)) usage();
   if (donors_dir && !changes_given) use[GRAFT] = 1;
-  if (use[GRAFT] && !donors_dir) {
-    fprintf(stderr, "42spectrum: the change graft needs --donors <dir>\n");
+  if ((use[GRAFT] || use[JOIN]) && !donors_dir) {
+    fprintf(stderr, "42spectrum: the changes graft and join need --donors <dir>\n");
     return 2;
   }
   if (!threads) threads = (uint32_t)sysconf(_SC_NPROCESSORS_ONLN);
@@ -571,6 +589,7 @@ int main(int argc, char **argv) {
     const genome *mate = &parent[(w + 1) % nf];
     const uint64_t ph = genome_hash(&parent[w], core);
     uint32_t *graft_donor = xmalloc(total * sizeof *graft_donor), *graft_at = xmalloc(total * sizeof *graft_at);
+    uint32_t *join_distance = xmalloc(total * sizeof *join_distance);
     for (int k = 0; k < KINDS; k++)
       for (uint32_t c = 0; c < children; c++) {
         const uint32_t at = 1 + (uint32_t)k * children + c;
@@ -581,6 +600,11 @@ int main(int argc, char **argv) {
           graft_donor[at] = di;
           ok[at] = use[k] && genome_graft(&kid[at], &dn[di].g, dn[di].from, dn[di].k, runs[w], &r, core, rules.max_length,
                                           &graft_at[at]);
+        } else if (k == JOIN) { // a donor whole, copied max_length to core - max_length cells away
+          const uint32_t di = use[k] ? rng_below(&r, nd) : 0;
+          const uint32_t dist = use[k] ? rules.max_length + rng_below(&r, core - 2 * rules.max_length + 1) : 0;
+          graft_donor[at] = di, graft_at[at] = 0, join_distance[at] = dist;
+          ok[at] = use[k] && genome_join(&kid[at], &dn[di].g, dist, core, rules.max_length);
         } else {
           ok[at] = use[k] && genome_change(&kid[at], mate, &r, core, rules.max_length, k) ? 1 : 0;
         }
@@ -655,8 +679,9 @@ int main(int argc, char **argv) {
         if (d2 >= 1) {
           t[k].confirmed++;
           if (d2 > t[k].best_confirmed) t[k].best_confirmed = d2;
-          if (k == GRAFT) graft_report(&kid[at], mw[at], &dn[graft_donor[at]], graft_at[at], c, d2, pname[w], wm, wa, panel,
-                                       live_n, seed, &rules, write_dir, &t[k].part_runs, grafts, sizeof grafts);
+          if (k == GRAFT || k == JOIN)
+            graft_report(&kid[at], mw[at], &dn[graft_donor[at]], graft_at[at], k == JOIN ? join_distance[at] : 0, c, d2,
+                         pname[w], wm, wa, panel, live_n, seed, &rules, write_dir, &t[k].part_runs, grafts, sizeof grafts);
         }
       }
     printf("\n%s (%u instructions): %.1f against %u panel warriors, %u rounds\n", pname[w], parent[w].len, parent_avg, pn,
@@ -675,6 +700,8 @@ int main(int argc, char **argv) {
     }
     if (use[GRAFT])
       printf("  graft: %u of %u confirmed children run their grafted part\n", t[GRAFT].part_runs, t[GRAFT].confirmed);
+    if (use[JOIN])
+      printf("  join: %u of %u confirmed children run their donor\n", t[JOIN].part_runs, t[JOIN].confirmed);
     if (out) {
       fprintf(out, "%s{\"name\":\"%s\",\"length\":%u,\"panelAvg\":%.4f,\"changes\":{", w ? "," : "", pname[w], parent[w].len,
               parent_avg);
@@ -686,7 +713,7 @@ int main(int argc, char **argv) {
                 t[k].cls[WORSE], t[k].cls[SAME], t[k].cls[BETTER], t[k].confirmed,
                 t[k].applied - t[k].cls[IDENTICAL] ? t[k].sum / (t[k].applied - t[k].cls[IDENTICAL]) : 0,
                 t[k].best_confirmed);
-        if (k == GRAFT) fprintf(out, ",\"partRuns\":%u", t[k].part_runs);
+        if (k == GRAFT || k == JOIN) fprintf(out, ",\"partRuns\":%u", t[k].part_runs);
         fputc('}', out);
         first = 0;
       }
@@ -694,7 +721,7 @@ int main(int argc, char **argv) {
     }
     fflush(stdout);
     for (uint32_t i = 0; i < total; i++) free(mw[i]);
-    free(kid), free(ok), free(mw), free(u), free(v), free(delta), free(cls), free(graft_donor), free(graft_at);
+    free(kid), free(ok), free(mw), free(u), free(v), free(delta), free(cls), free(graft_donor), free(graft_at), free(join_distance);
   }
   free(dn), free(runs), free(wmem);
   m42_free(wm);

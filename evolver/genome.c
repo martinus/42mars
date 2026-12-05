@@ -518,6 +518,31 @@ int genome_graft(genome *x, const genome *d, uint32_t from, uint32_t k, const ui
   return 1;
 }
 
+// ---------------------------------------------------------------- join (#327)
+
+int genome_join(genome *x, const genome *d, uint32_t distance, uint32_t core, uint32_t max_length) {
+  if (max_length > GENOME_MAX) max_length = GENOME_MAX;
+  const uint32_t len = x->len, k = d->len, s = d->start;
+  if (x->generated || d->generated || !k || len + 2 * k + 4 + (s != 0) > max_length) return 0;
+  slot sl[GENOME_MAX];
+  uint32_t n = 0;
+  for (uint32_t j = 0; j < k; j++) sl[n++] = (slot){SLOT_B, j};
+  for (uint32_t i = 0; i < len; i++) sl[n++] = (slot){SLOT_A, i};
+  genome_rebuild(x, x, d, sl, n, core, 0); // no new lines: no numbers drawn
+  const uint32_t child = x->start, boot = n, spl = boot + k, jmp = spl + 1 + (s != 0), src = jmp + 1, dst = src + 1;
+  for (uint32_t j = 0; j < k; j++) // MOV.I {src, <dst: the donor, last line first
+    x->g[boot + j] = (gene){.op = 0, .mod = 6, .am = 6, .bm = 3, .aref = 1, .a = src, .bref = 1, .b = dst};
+  x->g[spl] = (gene){.op = GENOME_SPL, .mod = 1, .am = 1, .bm = 1, .aref = 1, .a = child}; // SPL.B child's start, $0
+  if (s) // ADD.AB #s, dst: the copy's start
+    x->g[spl + 1] = (gene){.op = 1, .mod = 2, .am = 0, .bm = 1, .a = s, .bref = 1, .b = dst};
+  x->g[jmp] = (gene){.op = 13, .mod = 1, .am = 2, .bm = 1, .aref = 1, .a = dst}; // JMP.B @dst, $0
+  x->g[src] = (gene){.op = 12, .mod = 4, .am = 1, .bm = 1, .aref = 1, .a = k}; // DAT.F $<the donor's end>, $0
+  x->g[dst] = (gene){.op = 12, .mod = 4, .am = 1, .bm = 1, .a = 0, .b = wrap((int64_t)k + distance - dst, core)};
+  x->len = dst + 1;
+  x->start = boot;
+  return 1;
+}
+
 // ---------------------------------------------------------------- breeding
 
 genome_mix genome_mix_default(void) {
