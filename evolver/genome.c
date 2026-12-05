@@ -668,7 +668,7 @@ void genome_breed_graft(genome *child, const genome *p1, const genome *p2, rng *
   uint64_t total = 0;
   for (int k = 0; k < CH_COUNT; k++) total += mix->w[k];
   const uint64_t listed = total;
-  if (grafts && grafts->n) total += grafts->weight;
+  if (grafts && grafts->n) total += (uint64_t)grafts->weight + grafts->join;
   genome x = *p1;
   genome *y = forbid ? malloc(sizeof *y) : 0; // --no-spl: the change on a copy, kept when the warrior has none
   if (forbid && !y) abort();
@@ -677,6 +677,17 @@ void genome_breed_graft(genome *child, const genome *p1, const genome *p2, rng *
   for (uint32_t c = 0; c < changes && total; c++) {
     for (int tries = 0; tries < 16; tries++) {
       uint64_t d = rng_below(r, total);
+      if (d >= listed && d - listed >= grafts->weight) { // join: a donor whole, copied away
+        if (core <= 2 * max_length) continue; // no distance keeps the copy clear of the warrior
+        const uint32_t i = rng_below(r, grafts->n), dist = max_length + rng_below(r, core - 2 * max_length + 1);
+        genome g = x;
+        if (genome_join(&g, &grafts->donor[i], dist, core, max_length) && !genome_has_opcode(&g, forbid)) {
+          x = g;
+          add_op(ops, ops_n, "join");
+          break;
+        }
+        continue;
+      }
       if (d >= listed) { // graft: on the child as it is now
         const uint32_t i = rng_below(r, grafts->n);
         uint8_t lines[GENOME_MAX];

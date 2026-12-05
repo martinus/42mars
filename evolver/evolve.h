@@ -91,7 +91,8 @@ typedef struct {
   int panel_kind;           // --panel-kind K: with --island-panels kinds, a panel of the strongest warriors of that kind (KIND_*), 0 of every kind (#184)
   uint32_t graft;           // --graft W (#308): the weight of the change graft next to those of --changes, 0 none
   uint64_t donors_hash;     // the warriors of --donors (load_donors()): a run continues only with the same
-  char donors[1024];        // --donors: the folder of the donors of --graft, "" none
+  char donors[1024];        // --donors: the folder of the donors of --graft and --join, "" none
+  uint32_t join;            // --join W (#327): the weight of the change join next to those of --changes, 0 none
 } params;
 
 enum { PARENTS_VALUE, PARENTS_DUEL }; // 2 was --parents yield, removed in #271: a state with it is refused
@@ -359,8 +360,8 @@ static inline uint32_t panel_rounds(const params *p) { return p->panel_rounds ? 
 // The opcodes no warrior of the run may have (genome_breed_forbid()): SPL
 // with --no-spl, else none.
 static inline uint32_t forbidden_opcodes(const params *p) { return p->no_spl ? 1u << GENOME_SPL : 0; }
-// --graft (#308): the donors for genome_breed_graft(), 0 without
-static inline const genome_grafts *grafts(const run *r) { return r->p.graft && r->donor_n ? &r->grafts : 0; }
+// --graft (#308), --join (#327): the donors for genome_breed_graft(), 0 without
+static inline const genome_grafts *grafts(const run *r) { return (r->p.graft || r->p.join) && r->donor_n ? &r->grafts : 0; }
 
 // The rounds of the first stage of a match, p.rounds without --stage.
 static inline uint32_t stage_rounds(const params *p) { return p->stage && p->stage < p->rounds ? p->stage : p->rounds; }

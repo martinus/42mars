@@ -69,7 +69,7 @@ static void usage(void) {
           "         [--bench-every 10] [--bench-rounds 100] [--alpha 1] [--sd opponent|sum]\n"
           "         [--reintroduce 0.02] [--init-length 10] [--seed 1] [--draw-seed S]\n"
           "         [--parents value|duel] [--start <dir>] [--changes name=weight,...] [--more-changes 35]\n"
-          "         [--graft W --donors <dir> (with --genome list)]\n"
+          "         [--graft W] [--join W] --donors <dir> (with --genome list)\n"
           "         [--panel-choice picked|random|kinds] [--pick-sample 300] [--panel-files a.red,b.red,...]\n"
           "         [--screen-members N] [--screen-stop z | --screen-check z] [--stage N (screen rounds; 0 none)]\n"
           "         [--fill | --no-fill] [--panel-rounds N] [--diversity all|panel] [--average all|panel]\n"
@@ -126,8 +126,8 @@ static const char *params_error(const params *p) {
   if (p->survivors_by && !p->pareto) return "--survivors-by pushoff with --pushoff pareto or pareto-sd only";
   if (p->screen_stop > 0 && p->screen_check > 0) return "--screen-stop or --screen-check, not both";
   if (!p->gen && structure_kinds(&p->changes)) return STRUCTURE_NEEDS_GEN;
-  if (!p->graft != !p->donors[0]) return "--graft W and --donors <dir> together";
-  if (p->graft && p->gen) return "--graft with --genome list";
+  if (!(p->graft || p->join) != !p->donors[0]) return "--graft W or --join W, and --donors <dir> together";
+  if ((p->graft || p->join) && p->gen) return "--graft and --join with --genome list";
   if (p->min_length > p->rules.max_length) return "--min-length at most --length";
   if (!(p->tie >= 0 && p->tie <= 3)) return "--tie-points 0 to 3";
   if (!p->learn_every || !p->learn_window || p->learn_window > 1000) return "--learn-every 1 or more, --learn-window 1 to 1000";
@@ -351,9 +351,9 @@ static void option_number(cli *c, const char *a, int number, double d, uint32_t 
   else if (!strcmp(a, "--ladder-every")) p->ladder_every = u, c->ladder_option = 1;
   else if (!strcmp(a, "--learn-every")) p->learn_every = u, c->learn_option = 1;
   else if (!strcmp(a, "--learn-window")) p->learn_window = u, c->learn_option = 1;
-  else if (!strcmp(a, "--graft")) {
+  else if (!strcmp(a, "--graft") || !strcmp(a, "--join")) {
     if (!number || d != u || u > 1000000) usage(); // a weight, as those of --changes
-    p->graft = u;
+    *(a[2] == 'g' ? &p->graft : &p->join) = u;
   }
   else if (!strcmp(a, "--more-changes")) {
     if (!number || d != u || u > 100) usage(); // a whole number of percent

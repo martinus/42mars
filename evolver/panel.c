@@ -275,7 +275,7 @@ void load_donors(run *r, int resume) {
   }
   free(names);
   if (!r->donor_n) {
-    fprintf(stderr, "42evolve: no warrior in %s fits the rules, no donor for --graft\n", p->donors);
+    fprintf(stderr, "42evolve: no warrior in %s fits the rules, no donor for --graft or --join\n", p->donors);
     exit(1);
   }
   if (resume && h != p->donors_hash) {
@@ -283,7 +283,7 @@ void load_donors(run *r, int resume) {
     exit(2);
   }
   r->p.donors_hash = h;
-  r->grafts = (genome_grafts){p->graft, r->donor_n, r->donor, r->donor_from, r->donor_k, graft_lines, r};
+  r->grafts = (genome_grafts){p->graft, r->donor_n, r->donor, r->donor_from, r->donor_k, graft_lines, r, p->join};
 }
 
 void load_list(run *r, warrior **list, uint32_t *n, char **names, uint32_t count, int kind, uint64_t first_id) {

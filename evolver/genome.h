@@ -235,20 +235,24 @@ void genome_breed_forbid(genome *child, const genome *p1, const genome *p2, rng 
 
 // graft in a run (#308, --graft W --donors <dir>): W next to the weights of
 // the mix, the donors with their live parts (from, k), and run(), which
-// writes 1 for each line of x that its warrior executes, else 0.
+// writes 1 for each line of x that its warrior executes, else 0. join (#327,
+// --join W): its weight next to those, the same donors, whole.
 typedef struct {
   uint32_t weight, n;
   const genome *donor;
   const uint32_t *from, *k;
   void (*run)(void *user, const genome *x, uint8_t *lines);
   void *user;
+  uint32_t join;
 } genome_grafts;
 
 // genome_breed_forbid() where a change is graft with the chance of
 // grafts->weight against the total of the mix: the live part of a donor
-// drawn, on the child as it is then (genome_graft()). grafts 0, or a weight
-// of 0, draws the same numbers as genome_breed_forbid(). Lists only: a
-// generator breeds as genome_breed_forbid() does.
+// drawn, on the child as it is then (genome_graft()); and join with the
+// chance of grafts->join: a donor drawn, whole, copied a distance drawn from
+// max_length to core_size - max_length away (genome_join()). grafts 0, or
+// weights of 0, draws the same numbers as genome_breed_forbid(). Lists only:
+// a generator breeds as genome_breed_forbid() does.
 void genome_breed_graft(genome *child, const genome *p1, const genome *p2, rng *r, uint32_t core_size,
                         uint32_t max_length, const genome_mix *mix, uint32_t forbid, uint32_t more,
                         const genome_grafts *grafts, char *ops, size_t ops_n);
