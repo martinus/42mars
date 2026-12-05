@@ -489,10 +489,14 @@ test('lab run: idle once until the queue changes, the watch, and a new start whe
   // between runs the queue ends with 3 when its code changed
   const code = join(tmp, 'idle', 'code.mjs');
   writeFileSync(code, '// one\n');
+  // the queue has read its code once it logs its start; that line stays the last one only
+  // until its pass starts, which a slow machine misses (#334), so count the starts
+  const starts = () => l.log().split('the lab starts\n').length;
+  const before = starts();
   const p = spawn(process.execPath, [join(root, 'tools/lab.mjs'), 'run'], { env: { ...l.env, LAB_CODE: code }, stdio: 'ignore' });
   const ended = new Promise((resolve) => p.on('exit', (c, sig) => resolve(c ?? sig)));
   const limit = Date.now() + 30000 * slowdown();
-  while (!/the lab starts\n$/.test(l.log()) && Date.now() < limit) await new Promise((r) => setTimeout(r, 20));
+  while (starts() === before && Date.now() < limit) await new Promise((r) => setTimeout(r, 20));
   writeFileSync(code, '// two\n');
   // a queue that does not see it would wait for ever: give it 30 s
   const timer = setTimeout(() => p.kill('SIGKILL'), 30000 * slowdown());
@@ -516,7 +520,11 @@ test('lab run: an experiment that waits for a run of somebody else gets its verd
   mkdirSync(l.dir('other-5'));
   const score = (batch) => JSON.stringify({ type: 'score', batch, islands: [1, 2, 3, 4].map((island) => ({ island, score: 100 + island, warriors: [] })) });
   writeFileSync(join(l.dir('other-5'), 'islands.jsonl'), `${score(2)}\n${score(4)}\n`);
-  assert.equal(await ended, 0, l.log());
+  // a queue that does not end fails here with its log, not when CI cancels the job (#334)
+  const timer = setTimeout(() => p.kill('SIGKILL'), 120000 * slowdown());
+  const code = await ended;
+  clearTimeout(timer);
+  assert.equal(code, 0, l.log());
   const log = l.log();
   assert.ok(log.indexOf('event: verdict 283-a report') < log.indexOf('283-b-5 ended'), log);
   const waiting = readFileSync(join(l.lab, 'pending.txt'), 'utf8').trim().split('\n').map((x) => x.split(' ').slice(1).join(' '));
