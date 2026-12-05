@@ -99,6 +99,7 @@ void save_state(run *r) {
   fprintf(f, "opponents %s\n", p->opponents);
   if (p->start[0]) fprintf(f, "start-dir %s\n", p->start);
   if (p->donors[0]) fprintf(f, "donors-dir %s\n", p->donors);
+  if (p->mutable_lines[0]) fprintf(f, "mutable %s\n", p->mutable_lines); // the lines held still are in the genomes
   char mix[CH_ALL * 32];
   genome_mix_text(&p->changes, mix, sizeof mix);
   fprintf(f, "changes %s\n", mix);
@@ -217,6 +218,8 @@ static int state_head_line(run *r, char *line, state_lines *s, int *refused) {
     snprintf(p->start, sizeof p->start, "%s", line + 10);
   } else if (!strncmp(line, "donors-dir ", 11)) {
     snprintf(p->donors, sizeof p->donors, "%s", line + 11);
+  } else if (!strncmp(line, "mutable ", 8)) {
+    snprintf(p->mutable_lines, sizeof p->mutable_lines, "%s", line + 8);
   } else if (!strncmp(line, "changes ", 8)) { // a state without it has the rates of genome_mix_default()
     if (names_loop(line + 8)) {
       fprintf(stderr, "42evolve: %s: --changes loop was removed after 1.1.0 (#193)\n", r->dir);

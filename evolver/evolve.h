@@ -93,6 +93,7 @@ typedef struct {
   uint64_t donors_hash;     // the warriors of --donors (load_donors()): a run continues only with the same
   char donors[1024];        // --donors: the folder of the donors of --graft and --join, "" none
   uint32_t join;            // --join W (#327): the weight of the change join next to those of --changes, 0 none
+  char mutable_lines[256];  // --mutable (#339): the lines of the start warriors that may change ("0-11,47-63"), "" all
 } params;
 
 enum { PARENTS_VALUE, PARENTS_DUEL }; // 2 was --parents yield, removed in #271: a state with it is refused

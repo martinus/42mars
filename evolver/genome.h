@@ -24,7 +24,7 @@
 typedef struct {
   uint8_t op, mod, am, bm; // opcode 0..16, modifier 0..6, modes 0..7 (as m42_instruction)
   uint8_t aref, bref;      // 1: a (b) is the index of an instruction of the genome
-  uint16_t pad;
+  uint16_t fixed;          // 1: the line is held still (--mutable, #339): no change picks it
   uint32_t a, b; // an index below len when a reference, else a value below the core size
 } gene;
 
@@ -113,7 +113,31 @@ const char *genome_change_name(int kind);
 // One change of the given kind. Returns 0 and leaves x as it was when the
 // kind does not apply (insert at the longest length, crossover without p2,
 // shared-constant with fewer than two far values, ...).
+//
+// Lines held still (`fixed`, --mutable, #339) are never picked: a point
+// change, delete, move and the block of duplicate take only lines that may
+// change, as do the far values of shared-constant, shared-target and tune;
+// insert, duplicate, random-loop and crossover put their new lines next to a
+// line that may change (the new lines may change); crossover takes its block
+// from the lines of p2 that may change and crossover-replace replaces lines
+// that may; org moves the start only when its line may change, to such a
+// line. References of the lines held still follow their targets, as
+// genome_rebuild() has them. A genome with no line held still draws the
+// numbers it always did.
 int genome_change(genome *x, const genome *p2, rng *r, uint32_t core_size, uint32_t max_length, int kind);
+
+// --mutable (#339): "from-to,from-to,..." (or a single line "n"), lines
+// counted from 0, into mut[GENOME_MAX] (1: the line may change). Returns 0,
+// or -1 for a malformed list, a line past GENOME_MAX or from above to.
+int genome_mutable_parse(const char *text, uint8_t *mut);
+
+// The lines of x that are not in mut are held still, the others may change.
+// Returns 0, or -1 when a line of mut is past the end of x or no line of x
+// may change.
+int genome_hold(genome *x, const uint8_t *mut);
+
+// The number of lines of x that are held still.
+uint32_t genome_held(const genome *x);
 
 // graft (#308): lines from .. from+k-1 of the donor d, which hold d's
 // start, inserted into x at a place drawn, and an SPL to the donor's start
@@ -260,7 +284,8 @@ void genome_breed_graft(genome *child, const genome *p1, const genome *p2, rng *
 // Does the warrior of x have an instruction with an opcode of the mask ops?
 int genome_has_opcode(const genome *x, uint32_t ops);
 
-// Text form for the state file: "len start" then 8 numbers per instruction;
+// Text form for the state file: "len start" then 8 numbers per instruction
+// (the fifth, aref, plus 2 when the line is held still, #339);
 // of a generator "gen" and the numbers of gen_save(). GENOME_SAVE_MAX bytes
 // hold any of them.
 #define GENOME_SAVE_MAX (GEN_LINES * 224 + 256)

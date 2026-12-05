@@ -183,6 +183,11 @@ void load_starts(run *r) {
       free(names[i]);
       continue;
     }
+    uint8_t mut[GENOME_MAX];
+    if (r->p.mutable_lines[0] && (genome_mutable_parse(r->p.mutable_lines, mut) || genome_hold(&r->starts[k], mut))) {
+      fprintf(stderr, "42evolve: --mutable %s: a line past the end of %s (%u lines)\n", r->p.mutable_lines, path, wl);
+      exit(2);
+    }
     r->start_n++;
     if (r->p.gen) genome_as_generator(&r->starts[k]);
     m42_warrior_text(w, M42_NAME, r->start_name[k], sizeof r->start_name[k]);

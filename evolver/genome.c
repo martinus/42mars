@@ -248,10 +248,12 @@ int genome_mode_family(uint8_t m) { return m == 1 || m == 2 || m == 5 ? 0 : m >=
 
 static int32_t signed_value(uint32_t v, uint32_t core) { return v > core / 2 ? (int32_t)v - (int32_t)core : (int32_t)v; }
 
-// The far value operands (not references, more than 16 away from 0).
+// The far value operands (not references, more than 16 away from 0) of the
+// lines that may change.
 static uint32_t far_operands(const genome *x, uint32_t core, uint32_t *at) {
   uint32_t n = 0;
   for (uint32_t i = 0; i < x->len; i++) {
+    if (x->g[i].fixed) continue;
     if (!x->g[i].aref && abs(signed_value(x->g[i].a, core)) > 16) at[n++] = i * 2;
     if (!x->g[i].bref && abs(signed_value(x->g[i].b, core)) > 16) at[n++] = i * 2 + 1;
   }
@@ -283,14 +285,44 @@ static uint32_t loop_size(rng *r, uint32_t max_length, uint32_t *how) {
   return k;
 }
 
+// --mutable (#339): the lines of x held still, 1 each, into f; returns the
+// number of lines that may change.
+static uint32_t held_lines(const genome *x, uint8_t *f) {
+  uint32_t m = 0;
+  for (uint32_t i = 0; i < x->len; i++) f[i] = x->g[i].fixed != 0, m += !f[i];
+  return m;
+}
+
+// Where a change of k lines goes among len lines, f[i] 1 for a line held
+// still: with k 1 or more the first of k lines in a row that may all change,
+// with k 0 a place before or after a line that may change. With no line held
+// still that is rng_below(len - k + 1), as before --mutable. 0 when there is
+// no such place, else 1 and *at.
+static int pick_place(rng *r, const uint8_t *f, uint32_t len, uint32_t k, uint32_t *at) {
+  if (k > len) return 0;
+  uint32_t cand[GENOME_MAX + 1], n = 0;
+  for (uint32_t p = 0; p + k <= len; p++) {
+    int ok = 1;
+    for (uint32_t j = 0; j < k && ok; j++) ok = !f[p + j];
+    if (!k) ok = (p < len && !f[p]) || (p > 0 && !f[p - 1]);
+    if (ok) cand[n++] = p;
+  }
+  if (!n) return 0;
+  *at = cand[rng_below(r, n)];
+  return 1;
+}
+
 int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t max_length, int kind) {
   if (max_length > GENOME_MAX) max_length = GENOME_MAX;
   const uint32_t len = x->len;
   slot s[GENOME_MAX];
   uint32_t n = 0;
   uint32_t at[2 * GENOME_MAX];
+  uint8_t f[GENOME_MAX];
+  const uint32_t m = held_lines(x, f); // the lines that may change: len without --mutable
   if (kind <= CH_REPLACE) {
-    const uint32_t i = rng_below(r, len);
+    uint32_t i;
+    if (!pick_place(r, f, len, 1, &i)) return 0;
     gene *g = &x->g[i];
     switch (kind) {
       case CH_OPCODE: g->op = (uint8_t)rng_below(r, GENOME_OPCODES); break;
@@ -299,15 +331,20 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
       case CH_BMODE: g->bm = (uint8_t)rng_below(r, 8); break;
       case CH_AOPERAND: genome_mutate_operand(r, core, len, (int64_t)g->a - i, &g->aref, &g->a); break;
       case CH_BOPERAND: genome_mutate_operand(r, core, len, (int64_t)g->b - i, &g->bref, &g->b); break;
-      case CH_ORG: x->start = rng_below(r, len); break;
+      case CH_ORG:
+        if (f[x->start] || !pick_place(r, f, len, 1, &i)) return 0; // the start stays where it is held still
+        x->start = i;
+        break;
       default: *g = genome_random_gene(r, core, len);
     }
     return 1;
   }
   switch (kind) {
     case CH_INSERT: {
+      uint32_t q;
       if (len >= max_length) return 0;
-      const uint32_t k = genome_block(r, max_length - len), q = rng_below(r, len + 1);
+      const uint32_t k = genome_block(r, max_length - len);
+      if (!pick_place(r, f, len, 0, &q)) return 0;
       for (uint32_t i = 0; i < q; i++) s[n++] = (slot){SLOT_A, i};
       for (uint32_t i = 0; i < k; i++) s[n++] = (slot){SLOT_NEW, 0};
       for (uint32_t i = q; i < len; i++) s[n++] = (slot){SLOT_A, i};
@@ -315,17 +352,20 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
       return 1;
     }
     case CH_DELETE: {
-      if (len < 2) return 0;
-      const uint32_t k = genome_block(r, len - 1), p = rng_below(r, len - k + 1);
+      uint32_t p;
+      if (m < 2) return 0;
+      const uint32_t k = genome_block(r, m - 1);
+      if (!pick_place(r, f, len, k, &p)) return 0;
       for (uint32_t i = 0; i < len; i++)
         if (i < p || i >= p + k) s[n++] = (slot){SLOT_A, i};
       genome_rebuild(x, x, x, s, n, core, r);
       return 1;
     }
     case CH_DUPLICATE: {
+      uint32_t from, q;
       if (len >= max_length) return 0;
-      const uint32_t k = genome_block(r, len < max_length - len ? len : max_length - len);
-      const uint32_t from = rng_below(r, len - k + 1), q = rng_below(r, len + 1);
+      const uint32_t k = genome_block(r, m < max_length - len ? m : max_length - len);
+      if (!pick_place(r, f, len, k, &from) || !pick_place(r, f, len, 0, &q)) return 0;
       for (uint32_t i = 0; i < q; i++) s[n++] = (slot){SLOT_A, i};
       for (uint32_t i = 0; i < k; i++) s[n++] = (slot){SLOT_B, from + i};
       for (uint32_t i = q; i < len; i++) s[n++] = (slot){SLOT_A, i};
@@ -333,8 +373,14 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
       return 1;
     }
     case CH_MOVE: {
-      if (len < 2) return 0;
-      const uint32_t k = genome_block(r, len - 1), from = rng_below(r, len - k + 1), q = rng_below(r, len - k + 1);
+      uint32_t from, q;
+      if (m < 2) return 0;
+      const uint32_t k = genome_block(r, m - 1);
+      if (!pick_place(r, f, len, k, &from)) return 0;
+      uint8_t fo[GENOME_MAX]; // the lines without the block: q is a place among them
+      for (uint32_t i = 0, j = 0; i < len; i++)
+        if (i < from || i >= from + k) fo[j++] = f[i];
+      if (!pick_place(r, fo, len - k, 0, &q)) return 0;
       uint32_t others = 0;
       int placed = 0;
       for (uint32_t i = 0; i < len; i++) {
@@ -354,13 +400,17 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
     case CH_XINSERT:
     case CH_XREPLACE: {
       if (!p2) return 0;
-      const uint32_t k = genome_block(r, p2->len < max_length ? p2->len : max_length);
-      const uint32_t from = rng_below(r, p2->len - k + 1);
-      uint32_t cut = kind == CH_XREPLACE ? genome_block(r, len) : 0;
-      if (cut >= len) cut = len - 1;
+      uint8_t f2[GENOME_MAX];
+      const uint32_t m2 = held_lines(p2, f2);
+      if (!m || !m2) return 0;
+      uint32_t from, q;
+      const uint32_t k = genome_block(r, m2 < max_length ? m2 : max_length);
+      if (!pick_place(r, f2, p2->len, k, &from)) return 0;
+      uint32_t cut = kind == CH_XREPLACE ? genome_block(r, m) : 0;
+      if (cut >= m) cut = m - 1;
       if (len - cut + k > max_length) cut = len + k - max_length;
       if (kind == CH_XINSERT && cut) return 0; // no room to insert
-      const uint32_t q = rng_below(r, len - cut + 1);
+      if (!pick_place(r, f, len, cut, &q)) return 0;
       for (uint32_t i = 0; i < q; i++) s[n++] = (slot){SLOT_A, i};
       for (uint32_t i = 0; i < k; i++) s[n++] = (slot){SLOT_B, from + i};
       for (uint32_t i = q + cut; i < len; i++) s[n++] = (slot){SLOT_A, i};
@@ -370,7 +420,7 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
     case CH_RELATED_OPCODE: {
       uint32_t cand[GENOME_MAX], cn = 0;
       for (uint32_t i = 0; i < len; i++)
-        if (genome_opcode_family(x->g[i].op) >= 0) cand[cn++] = i;
+        if (!f[i] && genome_opcode_family(x->g[i].op) >= 0) cand[cn++] = i;
       if (!cn) return 0;
       gene *g = &x->g[cand[rng_below(r, cn)]];
       uint8_t same[GENOME_OPCODES];
@@ -381,7 +431,8 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
       return 1;
     }
     case CH_RELATED_MODE: {
-      const uint32_t i = rng_below(r, len);
+      uint32_t i;
+      if (!pick_place(r, f, len, 1, &i)) return 0;
       uint8_t *m = rng_below(r, 2) ? &x->g[i].am : &x->g[i].bm;
       if (*m == 0) {
         *m = 1;
@@ -424,7 +475,8 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
       if (max_length < 2) return 0;
       uint32_t how;
       const uint32_t k = loop_size(r, max_length, &how), cut = len + k > max_length ? len + k - max_length : 0;
-      const uint32_t q = rng_below(r, len - cut + 1);
+      uint32_t q;
+      if (!pick_place(r, f, len, cut, &q)) return 0;
       for (uint32_t i = 0; i < q; i++) s[n++] = (slot){SLOT_A, i};
       for (uint32_t i = 0; i < k; i++) s[n++] = (slot){SLOT_NEW, 0};
       for (uint32_t i = q + cut; i < len; i++) s[n++] = (slot){SLOT_A, i};
@@ -440,6 +492,43 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
     }
     default: return 0;
   }
+}
+
+// ---------------------------------------------------------------- --mutable (#339)
+
+int genome_mutable_parse(const char *text, uint8_t *mut) {
+  memset(mut, 0, GENOME_MAX);
+  const char *p = text;
+  for (;;) {
+    char *e;
+    if (*p < '0' || *p > '9') return -1;
+    const unsigned long from = strtoul(p, &e, 10);
+    unsigned long to = from;
+    p = e;
+    if (*p == '-') {
+      if (*++p < '0' || *p > '9') return -1;
+      to = strtoul(p, &e, 10);
+      p = e;
+    }
+    if (from > to || to >= GENOME_MAX) return -1;
+    for (unsigned long i = from; i <= to; i++) mut[i] = 1;
+    if (!*p) return 0;
+    if (*p++ != ',') return -1;
+  }
+}
+
+int genome_hold(genome *x, const uint8_t *mut) {
+  uint32_t m = 0;
+  for (uint32_t i = x->len; i < GENOME_MAX; i++)
+    if (mut[i]) return -1;
+  for (uint32_t i = 0; i < x->len; i++) x->g[i].fixed = !mut[i], m += mut[i] != 0;
+  return m ? 0 : -1;
+}
+
+uint32_t genome_held(const genome *x) {
+  uint32_t n = 0;
+  for (uint32_t i = 0; i < x->len; i++) n += x->g[i].fixed != 0;
+  return n;
 }
 
 // ---------------------------------------------------------------- graft (#308)
@@ -734,7 +823,7 @@ size_t genome_save(const genome *x, char *buf, size_t n) {
     if (i == x->len) break;
     const gene *g = &x->g[i];
     k = snprintf(len < n ? buf + len : 0, len < n ? n - len : 0, " %u %u %u %u %u %u %u %u", g->op, g->mod, g->am, g->bm,
-                 g->aref, g->a, g->bref, g->b);
+                 g->aref + (g->fixed ? 2u : 0u), g->a, g->bref, g->b);
   }
   return len;
 }
@@ -764,10 +853,12 @@ int genome_load(genome *x, const char *text, uint32_t core, const char **end) {
       if (e == p) return -1;
       p = e;
     }
-    if (v[0] >= GENOME_OPCODES || v[1] > 6 || v[2] > 7 || v[3] > 7 || v[4] > 1 || v[6] > 1) return -1;
+    if (v[0] >= GENOME_OPCODES || v[1] > 6 || v[2] > 7 || v[3] > 7 || v[4] > 3 || v[6] > 1) return -1;
+    const unsigned long held = v[4] >> 1; // --mutable (#339): aref plus 2 for a line held still
+    v[4] &= 1;
     if (v[5] >= (v[4] ? len : core) || v[7] >= (v[6] ? len : core)) return -1;
-    x->g[i] = (gene){(uint8_t)v[0], (uint8_t)v[1], (uint8_t)v[2], (uint8_t)v[3], (uint8_t)v[4], (uint8_t)v[6], 0,
-                     (uint32_t)v[5], (uint32_t)v[7]};
+    x->g[i] = (gene){(uint8_t)v[0], (uint8_t)v[1], (uint8_t)v[2], (uint8_t)v[3], (uint8_t)v[4], (uint8_t)v[6],
+                     (uint16_t)held, (uint32_t)v[5], (uint32_t)v[7]};
   }
   if (end) *end = p;
   return 0;
