@@ -1,0 +1,15 @@
+{
+  "issue": 339,
+  "name": "mutable",
+  "question": "From Djinn Raccoon (join 85 of #337's hand test: Unstable Raccoon IV in front of Wobbly Djinn III, optimized, with a boot that copies it 3,889 cells away; 163.9 against the 1,107 at seeds 1 to 3), on lists, do islands whose changes land only in the raccoon and the boot (--mutable 0-11,47-63, the djinn held still) score more against the whole '94 hill than islands whose changes land anywhere? The question behind it is the wins against papers: every gain so far turned losses against papers into ties (12.0 wins, 10.9 losses per 100 rounds for the start), and a donor tuned inside the join, with the rest held still, may learn to win. Rule 2 of #339 benches the best warrior of each arm by kind, with wins, losses and ties against the papers.",
+  "bed": "sprint",
+  "commit": "c3b73c4",
+  "start": "warriors/djinn-raccoon.red",
+  "base": ["--opponents", "warriors/koenigstuhl/94nop", "--islands", "16", "--island-panels", "own", "--migrate", "0", "--genome", "list", "--changes", "opcode=81,modifier=81,a-mode=54,b-mode=54,a-operand=108,b-operand=108,org=27,replace=27,insert=100,delete=100,duplicate=70,move=70,crossover-insert=60,crossover-replace=60"],
+  "arms": [
+    { "name": "whole", "options": "" },
+    { "name": "range", "options": "--mutable 0-11,47-63" }
+  ],
+  "seeds": [651, 652],
+  "budgetHours": 7.8
+}
