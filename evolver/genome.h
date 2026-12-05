@@ -128,6 +128,17 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core_size, uint3
 int genome_graft(genome *x, const genome *d, uint32_t from, uint32_t k, const uint8_t *run, rng *r, uint32_t core_size,
                  uint32_t max_length, uint32_t *at);
 
+// join (#327): the donor d whole in front of x, and behind x a boot that
+// becomes the start: one MOV.I {src, <dst per line of d (d copied, last line
+// first, to `distance` cells after d's own place), SPL.B to x's start, for a
+// donor whose start is not its first line ADD.AB #start, dst, JMP.B @dst (the
+// copy's start), then src DAT.F $<the line after d>, $0 and dst DAT.F $0,
+// <distance cells after that line>. References of x and of d keep their
+// lines. Returns 0 and leaves x as it was when the result is longer than
+// max_length (or x or d is a generator). No numbers drawn: the caller draws
+// the donor and the distance.
+int genome_join(genome *x, const genome *d, uint32_t distance, uint32_t core_size, uint32_t max_length);
+
 // The lines warrior w uses in one round against each of the n opponents
 // (seeds[o] the position seed of the round against opponent o), with the
 // watch wa attached to m: exec[i] the rounds in which its own code executed

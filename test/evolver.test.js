@@ -623,7 +623,7 @@ test('42spectrum: every child of every change counted once, the same result on a
   assert.ok(one.warriors[1].changes['random-loop'].sameCode === 0);
   const bad = spawnSync(spectrum, [...args, '--changes', 'insert,loop', join(root, 'warriors/imp.red')], { encoding: 'utf8' });
   assert.equal(bad.status, 2);
-  assert.match(bad.stderr, /--changes takes these names: opcode .* tune random-loop shared-target graft$/m);
+  assert.match(bad.stderr, /--changes takes these names: opcode .* tune random-loop shared-target graft join$/m);
 });
 
 test('42spectrum --donors: graft children, the same on any thread count, the confirmed ones written (#308)', { skip }, () => {
@@ -687,7 +687,53 @@ test('42spectrum --donors: graft children, the same on any thread count, the con
     const r = spawnSync(spectrum, [...args, ...bad, parents[0]], { encoding: 'utf8' });
     assert.equal(r.status, 2, bad.join(' '));
   }
-  assert.match(spawnSync(spectrum, [...args, '--changes', 'graft', parents[0]], { encoding: 'utf8' }).stderr, /graft needs --donors/);
+  assert.match(spawnSync(spectrum, [...args, '--changes', 'graft', parents[0]], { encoding: 'utf8' }).stderr, /graft and join need --donors/);
+});
+
+test('42spectrum --changes join: a donor whole with a boot that copies it away, the same on any thread count (#327)', { skip }, () => {
+  const donors = join(tmp, 'join-donors');
+  mkdirSync(donors, { recursive: true });
+  for (const f of ['dwarf.red', 'imp.red']) copyFileSync(join(root, 'warriors', f), join(donors, f));
+  const args = ['--opponents', join(root, 'warriors/koenigstuhl/tiny'), '--size', '800', '--cycles', '8000', '--processes', '800',
+    '--length', '20', '--distance', '20', '--panel', '8', '--children', '20', '--rounds', '8', '--confirm-rounds', '16', '--seed', '5'];
+  const parents = [join(root, 'warriors/dwarf.red'), join(root, 'warriors/imp.red')];
+  const runIt = (threads, out, more = []) => {
+    const r = spawnSync(spectrum, [...args, ...more, '--threads', threads, '--json', out, ...parents], { encoding: 'utf8', timeout: 120000 });
+    assert.equal(r.status, 0, r.stderr);
+    return { json: JSON.parse(readFileSync(out, 'utf8')), stdout: r.stdout };
+  };
+  const written = join(tmp, 'join-written');
+  const one = runIt('1', join(tmp, 'join1.json'), ['--donors', donors, '--changes', 'join', '--write', written]);
+  assert.deepEqual(runIt('3', join(tmp, 'join3.json'), ['--donors', donors, '--changes', 'join']).json, one.json);
+  let confirmed = 0;
+  for (const w of one.json.warriors) {
+    assert.deepEqual(Object.keys(w.changes), ['join']);
+    const c = w.changes.join;
+    assert.equal(c.applied, 20, `${w.name}: every join applies at length 20`); // Dwarf 4 + 2 x 4 + 5 <= 20
+    assert.ok(c.confirmed <= c.better && c.partRuns <= c.confirmed);
+    confirmed += c.confirmed;
+  }
+  assert.ok(confirmed > 0, 'no confirmed join child to look at');
+  // the files: the donor, the parent, a MOV per line of the donor, SPL, ADD for Dwarf (start 1), JMP, two DATs
+  const files = readdirSync(written);
+  assert.equal(files.length, confirmed);
+  for (const f of files) {
+    const text = readFileSync(join(written, f), 'latin1');
+    const m = text.match(/^;strategy 42spectrum --donors: join of (Dwarf|Imp), (\d) lines copied (\d+) cells away$/m);
+    assert.ok(m, f);
+    const k = Number(m[2]), parent = f.startsWith('dwarf') ? 4 : 1;
+    assert.ok(Number(m[3]) >= 20 && Number(m[3]) <= 780);
+    const lines = text.split('\n').filter((l) => /^ +[A-Z]{3}\./.test(l));
+    assert.equal(lines.length, parent + 2 * k + 4 + (m[1] === 'Dwarf' ? 1 : 0));
+    assert.equal(lines.filter((l) => /MOV\.I +\{/.test(l)).length, k);
+    assert.match(text, new RegExp(`^ +ORG +${k + parent}$`, 'm'));
+  }
+  // not among the kinds by default; with all kinds the same children
+  const all = runIt('2', join(tmp, 'join-all.json'), ['--donors', donors]);
+  assert.ok(!('join' in all.json.warriors[0].changes));
+  const both = runIt('2', join(tmp, 'join-both.json'), ['--donors', donors, '--changes', 'graft,join,insert']);
+  both.json.warriors.forEach((w, i) => assert.deepEqual(w.changes.join, one.json.warriors[i].changes.join));
+  assert.match(spawnSync(spectrum, [...args, '--changes', 'join', parents[0]], { encoding: 'utf8' }).stderr, /graft and join need --donors/);
 });
 
 test('42spectrum --damage: fatal children with exactly k changes, one per island folder (#275)', { skip }, () => {
