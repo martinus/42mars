@@ -1990,4 +1990,6 @@ Keen Weasel VIII and Humble Lemur VI came to the same place by two roads: a seco
 
 By step 2 of the lab Keen Weasel VIII gets the `--optimize` search: the job `lab-327-optimize` (90 minutes, `--optimize-moves constants,fields,pairs`), log `~/42evolve.lab/optimize-327-weasel/log.txt`.
 
+The search took **0 steps**. In 90 minutes it tried all 43 constants and all 360 fields and 272 pairs, 675 tries, 370 with a candidate left after the last stage of the race, and none of them held: 166.8 against the panel and 173.1 against the holdout at the start and at the end. Against the 1,107 at seeds 1 to 3 it stays 164.5, 164.2, 163.9, **±0**. A warrior that the join arm evolved for 50 batches leaves the search nothing, as Humble Lemur VI (+0.1, #323) did: 7.5 points for Brazen Kernel III (#309) remain the exception, and Keen Weasel VIII stays out of `warriors/`.
+
 **Verdict: keep.** `--join 60 --donors` with our papers moves the mean by +2.4 ± 0.3 from Wobbly Djinn III, optimized. `join` stays off by default until a confirmation run, which waits for Martin.
