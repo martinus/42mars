@@ -1,0 +1,15 @@
+{
+  "issue": 337,
+  "name": "join-tuned",
+  "question": "From Wobbly Djinn III, optimized, on lists, do islands with --join 60 whose donors are the 16 papers that #184's paper arm tuned against papers (the best.red of the even islands of 184-paper-panel-561 and -562, heron descendants of 11 to 18 lines) score more against the whole '94 hill than islands with --join 60 whose donors are our 13 papers of #327 (+2.4 +- 0.3 over plain in 327-join)? By hand (42spectrum --changes join on the djinn, 400 children) the 16 gave 58 confirmed better children, the 13 gave 11; the best, a join with Unstable Raccoon IV, is 163.9 against the 1,107 at seeds 1 to 3, the best with the heron 163.1. Rule 2 of #337 benches the best warrior of the tuned arm against Humble Lemur VI's 164.4.",
+  "bed": "sprint",
+  "commit": "a8b8624",
+  "start": "warriors/evolved/94nop/wobbly-djinn-iii-optimized.red",
+  "base": ["--opponents", "warriors/koenigstuhl/94nop", "--islands", "16", "--island-panels", "own", "--migrate", "0", "--genome", "list", "--changes", "opcode=81,modifier=81,a-mode=54,b-mode=54,a-operand=108,b-operand=108,org=27,replace=27,insert=100,delete=100,duplicate=70,move=70,crossover-insert=60,crossover-replace=60"],
+  "arms": [
+    { "name": "papers", "options": "--join 60 --donors /home/martinus/42evolve.lab/join-327/donors" },
+    { "name": "tuned", "options": "--join 60 --donors /home/martinus/42evolve.lab/join-337/donors" }
+  ],
+  "seeds": [641, 642],
+  "budgetHours": 7.8
+}
