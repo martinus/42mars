@@ -245,10 +245,12 @@ static int load_file(genome *g, const char *path) {
 // donor to `distance` cells after it and starts both.
 static void test_join(void) {
   genome heron, djinn, twin, c;
-  CHECK(load_file(&heron, "warriors/evolved/94nop/scarlet-heron.red") &&
-            load_file(&djinn, "warriors/evolved/94nop/wobbly-djinn-iii-optimized.red") &&
-            load_file(&twin, "warriors/twin.red"),
-        "cannot read the warriors of Twin (run in the repository's root)");
+  if (!load_file(&heron, "warriors/evolved/94nop/scarlet-heron.red") ||
+      !load_file(&djinn, "warriors/evolved/94nop/wobbly-djinn-iii-optimized.red") ||
+      !load_file(&twin, "warriors/twin.red")) {
+    CHECK(0, "cannot read the warriors of Twin (run in the repository's root)");
+    return;
+  }
   c = djinn;
   CHECK(genome_join(&c, &heron, 2000, CORE, 100) && genome_hash(&c, CORE) == genome_hash(&twin, CORE),
         "the join of Scarlet Heron into Wobbly Djinn III, optimized is not Twin");
