@@ -1887,3 +1887,34 @@ It took 1 step, a constant of the heron: the distance of its first copy (`SPL.B 
 T = +0.9. The one step is worth about what the steps of the searches on single papers were (+0.8 on Wobbly Djinn III, #314), against stones and movers; against papers nothing moved. The two parts did not need each other's constants: the 9 points Twin loses to the djinn against scanners stay.
 
 **Verdict: rule 2.** T is under the +1 of rule 1, so the optimized Twin does not go into `warriors/`, and step 2, the sprint `323-twin-sprint`, starts from Twin as it is, against a control from Wobbly Djinn III, optimized.
+
+## Two of our papers in one warrior: a sprint from Twin (#323, step 2)
+
+5th December 2026. Step 1 took one step for +0.9, so the sprint starts from Twin as it is: 8 islands from `warriors/twin.red` against 8 from Wobbly Djinn III, optimized, the test bed `sprint`, seed 601, `42evolve` of 681f1f9. Sprints from either part alone stayed where they started (#314, #184). Rule 3 of #323, set before: M (the mean of the arm's islands at batch 50) or the best island benched by itself ≥ Twin + 2 = 163.7, and the next question is a change `join` for the evolver; otherwise the join is tuned by `--optimize` only.
+
+```sh
+node tools/lab.mjs verdict 323-twin-sprint
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 323-twin-sprint-601 | 25 | djinn | 8 | 159.7 | 0.2 | 160.0 (Ghostly Termite, island 1) |  |  |  |
+| 323-twin-sprint-601 | 25 | twin | 8 | 163.4 | 0.3 | 163.9 (Polite Djinn III, island 2) | +3.7 | 0.12 | +30.40 |
+| 323-twin-sprint-601 | 50 | djinn | 8 | 159.9 | 0.3 | 160.3 (Tricky Mongoose II, island 13) |  |  |  |
+| 323-twin-sprint-601 | 50 | twin | 8 | 163.4 | 0.7 | 164.8 (Humble Lemur VI, island 10) | +3.6 | 0.27 | +13.18 |
+
+3.2 hours. M is 163.4, 1.7 above Twin, and all 8 islands of the arm are above their start at batch 50 (162.6 to 164.8); the control's islands gained 0.3. The climb was over by batch 25. Humble Lemur VI (island 10, batch 46, the run's `best.red`), benched by itself (`tools/tournament.mjs warriors/koenigstuhl/94nop --rounds 100 --seed <s> --bench <file>`): 164.5, 164.6 and 164.2 at seeds 1 to 3, a mean of 164.4, **2.7 above Twin** and 4.8 above Wobbly Djinn III, optimized. It is the best of 8 islands, picked by the run's own score against the same 1,107; seeds 2 and 3 play other positions and give the same.
+
+By kind (`tools/hill-kinds.mjs --bench`, seed 1; wins, losses and ties per 100 rounds against the 321 papers):
+
+| warrior | all | paper | mover | scanner | stone | other | wins, losses, ties against papers |
+|---|---|---|---|---|---|---|---|
+| Wobbly Djinn III, optimized | 159.6 | 100.6 | 152.0 | 183.6 | 193.6 | 259.7 | 11.5, 22.3, 66.2 |
+| Twin | 161.7 | 113.2 | 161.6 | 174.4 | 189.2 | 270.6 | 11.5, 9.9, 78.6 |
+| Humble Lemur VI | 164.4 | 112.6 | 160.6 | 181.2 | 194.1 | 270.8 | 11.9, 11.2, 76.8 |
+
+- **The gain is the price of the join, paid back.** Twin lost 9.2 points to the djinn against scanners and 4.4 against stones; Humble Lemur VI gets back 6.8 and all of the 4.4 (and 0.5 more), and keeps the heron's gain against papers but 0.6. Against papers it still ties: 11.9 wins per 100 rounds, as Twin and the djinn.
+- **What changed** (83 lines, Twin 59): the heron is unchanged, and so is its distance. The djinn's second loop writes through `>3565` seven times per pass instead of once (15 lines in place of 3), and the djinn starts after 7 of the 10 `MOV`s of the boot, 3 cycles earlier. Between the djinn and the boot 17 lines are new, among them 7 more `MOV`s like the boot's and a copy of the heron's last three lines; which of them run is not measured.
+- **All 48 warriors on top of the islands are papers**, in both arms (`tools/run-report.mjs`), as in every sprint from a paper so far.
+
+**Verdict: rule 3, the first branch.** M stays under 163.7, but the best island benched by itself is 2.7 above Twin: a sprint tunes a joined warrior where it could not tune either part. The next question is a change `join` for the evolver, the second part copied away as Twin does it. Humble Lemur VI is the best of `warriors/evolved/94nop/` and goes there; by step 2 of the lab it gets an `--optimize` search, the job `lab-323-lemur-optimize`, log `~/42evolve.lab/optimize-323-lemur/log.txt`.
