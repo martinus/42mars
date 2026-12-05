@@ -1921,3 +1921,31 @@ By kind (`tools/hill-kinds.mjs --bench`, seed 1; wins, losses and ties per 100 r
 - **All 48 warriors on top of the islands are papers**, in both arms (`tools/run-report.mjs`), as in every sprint from a paper so far.
 
 **Verdict: rule 3, the first branch.** M stays under 163.7, but the best island benched by itself is 2.7 above Twin: a sprint tunes a joined warrior where it could not tune either part. The next question is a change `join` for the evolver, the second part copied away as Twin does it. Humble Lemur VI is the best of `warriors/evolved/94nop/` and goes there; by step 2 of the lab it gets an `--optimize` search, the job `lab-323-lemur-optimize`, log `~/42evolve.lab/optimize-323-lemur/log.txt`.
+
+## Joins on our papers: `42spectrum --changes join` (#327, step 1)
+
+5th December 2026. #323 found that two of our papers in one warrior, the second copied away by a boot (Twin), beat either part, and that a sprint tunes such a join. #327 asks whether the evolver can make the join by itself: the change `join` ("Joins", in the mutation spectrum above). Step 1, without a run: our three best papers, 400 children each, with the panel, rounds and seed of #308's step 1. The donors are the 13 warriors of `warriors/evolved/94nop/` that `tools/hill-kinds.mjs` measures as papers with 9 to 27 lines (Polite Wombat VII, Humble Locust VII, Orbital Tardigrade LXXVIII, Restless Wombat XVI, Scarlet Heron, Patient Locust IX, Toxic Locust V, Iron Mole XIII, Hyper Wombat XXVI, Furious Mantis XVI, Tiny Locust III, Giddy Locust XX, Haunted Locust XLIII). `42spectrum` of e1c31ef, as the job `lab-327-spectrum` (`~/42evolve.lab/join-327/`), 10 minutes.
+
+```sh
+42spectrum --opponents warriors/koenigstuhl/94nop --changes join --donors <13 papers> --panel 100 --children 400 --rounds 50 --seed 7 --write <dir> <warrior.red>
+```
+
+| warrior | applied | fatal | worse | same | better | confirmed | of those, the donor runs | mean Δ |
+|---|---|---|---|---|---|---|---|---|
+| Wobbly Djinn III, optimized | 400 | 0.8% | 57.2% | 39.2% | 2.8% | 11 (+1.6 to +5.2) | 11 | −4.4 |
+| Brazen Kernel III, optimized | 334 | 1.2% | 64.1% | 33.8% | 0.9% | 3 (+3.4 to +5.7) | 3 | −4.9 |
+| Unruly Bumblebee | 400 | 0.2% | 24.2% | 14.5% | 61.0% | 208 (up to +8.3) | 208 | +2.2 |
+
+On Brazen Kernel III (42 lines) the 66 children with one of the two donors of 27 lines do not apply: 42 + 2 × 27 + 5 = 101. The confirmed children by donor: Scarlet Heron 48, Toxic Locust V 35, Restless Wombat XVI 34, Polite Wombat VII 28, Humble Locust VII 26, Hyper Wombat XXVI 23, Patient Locust IX 15, Tiny Locust III 9, Giddy Locust XX 3, Iron Mole XIII 1; none with Orbital Tardigrade LXXVIII, Furious Mantis XVI or Haunted Locust XLIII.
+
+The best confirmed child of each warrior, benched by itself (`tools/tournament.mjs warriors/koenigstuhl/94nop --rounds 100 --seed <s> --bench <file>`, seeds 1 to 3):
+
+| child | donor, distance | seeds 1 to 3 | mean | its parent |
+|---|---|---|---|---|
+| Wobbly Djinn III, optimized, join 287 | Scarlet Heron, 4,134 | 163.1, 163.0, 163.1 | 163.1 | 159.6 |
+| Brazen Kernel III, optimized, join 287 | Scarlet Heron, 4,134 | 161.8, 161.8, 161.5 | 161.7 | 157.7 |
+| Unruly Bumblebee, join 76 | Scarlet Heron, 2,659 | 159.0, 159.3, 159.4 | 159.2 | 152.3 |
+
+- **A join drawn at random beats the join by hand.** The djinn with the heron at 4,134 cells is 163.1, 1.4 above Twin (the same two parts at 2,000) and 1.3 under Humble Lemur VI, which a sprint made from Twin. By hand #323 had 158.7 at 4,000 cells: 134 cells further it is 4.4 more, so the distance matters and not smoothly, as #323 found, and it is worth drawing.
+- **The weaker the paper, the more a second one gives.** Unruly Bumblebee, 11 points under the djinn on the panel, gets a better child from half of its joins and gains 6.9 against the 1,107 from the best; the djinn from 2.8% and 3.5.
+- **222 of 1,134 confirmed, all with a donor that runs.** Graft had 3 of 1,200 (#308). By rule 1 of #327 that is step 2: a sprint from Wobbly Djinn III, optimized with `--join 60 --donors` against the same without (`experiments/327-join.json`), on lists, as `308-graft`.
