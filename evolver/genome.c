@@ -377,7 +377,7 @@ int genome_change(genome *x, const genome *p2, rng *r, uint32_t core, uint32_t m
       if (m < 2) return 0;
       const uint32_t k = genome_block(r, m - 1);
       if (!pick_place(r, f, len, k, &from)) return 0;
-      uint8_t fo[GENOME_MAX]; // the lines without the block: q is a place among them
+      uint8_t fo[GENOME_MAX] = {0}; // the lines without the block: q is a place among them
       for (uint32_t i = 0, j = 0; i < len; i++)
         if (i < from || i >= from + k) fo[j++] = f[i];
       if (!pick_place(r, fo, len - k, 0, &q)) return 0;
