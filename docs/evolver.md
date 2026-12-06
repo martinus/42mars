@@ -2057,3 +2057,45 @@ The sprint stopped at batch 25 by its rule (every arm at z ≤ −2), 1.6 hours.
 **Verdict: drop.** With scanners and stones as donors the islands score 1.5 ± 0.6 under those with papers (z = −2.61) and stay at the start. `join` with a part of another kind gives nothing that a run keeps; #332 is closed.
 
 What next: the donors of another family than the heron are no better, but heron descendants tuned against papers are. `42spectrum --changes join` on the djinn with the 16 `best.red` of #184's paper arm as donors gave 58 confirmed better children of 400 (11 with the 13 papers of #327), the best, with Unstable Raccoon IV, 163.9 against the 1,107 at seeds 1 to 3, 0.8 above the best with the heron. Still 12.0 wins against papers per 100 rounds: a better start, not a counter to papers. #337 runs it as a sprint (`experiments/337-join-tuned.json`).
+
+## Joins with papers tuned against papers: `337-join-tuned` (#337)
+
+6th December 2026, a sprint of the lab (`experiments/337-join-tuned.json`): 16 islands from Wobbly Djinn III, optimized on lists, to batch 50, seeds 641 and 642, `42evolve` of a8b8624. The odd islands have `--join 60 --donors` with the 13 papers of #327 (the control, as in #332), the even islands `--join 60` with the 16 `best.red` of the even islands of `184-paper-panel-561` and `-562`: heron descendants of 11 to 18 lines that #184's paper arm tuned against papers (`~/42evolve.lab/join-337/donors`).
+
+```sh
+node tools/lab.mjs verdict 337-join-tuned
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 337-join-tuned-641 | 25 | papers | 8 | 161.9 | 1.4 | 163.5 (Iron Daemon V, island 13) |  |  |  |
+| 337-join-tuned-641 | 25 | tuned | 8 | 163.0 | 1.2 | 164.5 (Glitchy Jellyfish VII, island 14) | +1.1 | 0.66 | +1.60 |
+| 337-join-tuned-641 | 50 | papers | 8 | 161.9 | 1.4 | 163.6 (Spinning Cobra VIII, island 9) |  |  |  |
+| 337-join-tuned-641 | 50 | tuned | 8 | 163.6 | 0.7 | 164.6 (Jagged Automaton IV, island 12) | +1.7 | 0.55 | +3.02 |
+| 337-join-tuned-642 | 25 | papers | 8 | 161.4 | 0.7 | 162.4 (Haunted Golem IV, island 9) |  |  |  |
+| 337-join-tuned-642 | 25 | tuned | 8 | 163.0 | 0.6 | 163.9 (Neon Salamander IV, island 10) | +1.6 | 0.34 | +4.63 |
+| 337-join-tuned-642 | 50 | papers | 8 | 161.5 | 0.7 | 162.4 (Doomed Golem VIII, island 9) |  |  |  |
+| 337-join-tuned-642 | 50 | tuned | 8 | 163.2 | 0.4 | 163.8 (Mighty Cobra III, island 8) | +1.7 | 0.28 | +5.96 |
+
+Both seeds ran to batch 50, 7.2 hours together; the two sprints give +1.7 ± 0.31 (z = +5.38).
+
+- **Every tuned island keeps a join, and five of the 16 donors carry them** (rule 3 of #337). All 16 `best.red` of the tuned arm have one to three joins on their line (`events.jsonl`). By the longest run of the donor's lines in the warrior (opcode, modifier and modes; the run the djinn itself has subtracted): Unstable Raccoon IV in 5 islands (10 of its 12 lines), Sleepy Vampire II in 4 (9 of 10), Wandering Owl III in 2 (9 of 11), Vicious Raptor V in 1 (9 of 11), Keen Daemon V in 1 (10 of 12); in the other 3 at most half of any donor's lines are left, Keen Daemon V's the most. The hand test had named Unstable Raccoon IV too.
+- **The tuned arm reaches the sprint from Twin, not more.** M of the tuned arm (163.6, 163.2) is about the sprint from Twin (163.4, #323), which started with the join made, and 1.3 over the join arm of `327-join` (162.3, 162.2). The control arm repeats `327-join` (161.9, 161.5).
+- **All 96 warriors on top of the islands are papers**, in both arms and both seeds (`tools/run-report.mjs`).
+- **The best of the tuned arm**, Jagged Automaton IV (seed 641, island 12, warrior 887 of batch 47, 80 lines, Sleepy Vampire II joined to the djinn), benched by itself: 164.3, 164.6, 164.6 at seeds 1 to 3, a mean of **164.5**. Humble Lemur VI, benched again next to it: 164.5, 164.6, 164.2, a mean of 164.4. That is a tie within the noise of the seeds; by rule 2 of #337 it is above, so Jagged Automaton IV goes into `warriors/evolved/94nop/` (185.8 against its run's holdout). Glitchy Jellyfish VII (seed 641, island 14) gives 163.9, 163.7, 163.7.
+
+By kind (`tools/hill-kinds.mjs --bench`, seed 1; wins, losses and ties per 100 rounds against the 321 papers):
+
+| warrior | all | paper | mover | scanner | stone | other | wins, losses, ties against papers |
+|---|---|---|---|---|---|---|---|
+| Wobbly Djinn III, optimized (the start) | 159.7 | 100.6 | 152.0 | 183.6 | 193.6 | 259.7 | 11.5, 22.3, 66.2 |
+| Djinn Raccoon (join 85 of the hand test) | 163.9 | 113.0 | 161.8 | 179.8 | 192.5 | | 12.0, 10.9, 77.1 |
+| Humble Lemur VI (#323) | 164.5 | 112.6 | 160.6 | 181.2 | 194.1 | 270.8 | 11.9, 11.2, 76.8 |
+| Jagged Automaton IV (tuned, seed 641, island 12) | 164.3 | 114.1 | 163.5 | 177.5 | 192.9 | 272.9 | 11.4, 8.7, 79.9 |
+| Glitchy Jellyfish VII (tuned, seed 641, island 14) | 163.9 | 114.3 | 163.5 | 177.4 | 191.5 | 272.3 | 11.9, 9.4, 78.7 |
+
+The same trade as every join so far: losses against papers become ties (22.3 to 8.7 per 100 rounds), the wins stay at 11 to 12, and a few points against scanners go. Against the hill's best 20 (#281) Jagged Automaton IV is 37.1 points short against papers: 10.8 points of the total, of 18.0 over the four kinds (movers 3.8, scanners 2.8, stones 0.7).
+
+**No `--optimize` for Jagged Automaton IV.** Rule 2 of #337 asked for it. The two searches on warriors of the same kind, the best of a sprint with a join, left Keen Weasel VIII at ±0 (#327) and Humble Lemur VI at +0.1 (#323); the issue has 0.8 of its 8 hours left, and the search runs only while the queue has nothing to play. It is a gain to expect from nothing we measured.
+
+**Verdict: keep.** `--join 60` with the papers that #184 tuned against papers as donors moves the mean by +1.7 ± 0.3 over `--join 60` with our 13 papers, from Wobbly Djinn III, optimized. The confirmation run waits for Martin, together with `327-join`'s.
