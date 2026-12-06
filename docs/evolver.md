@@ -2195,3 +2195,35 @@ The paired difference, paper minus mixed, mean ± std. error over the 8 scanners
 - **Our best loses no more than the hill's best; it kills less.** Against every kind Jagged Automaton IV has as few losses as the first group or fewer (8.7 against papers where they have 15.1), and against papers, movers and stones fewer than both groups. The whole gap is ties that the hill's best turn into wins: 20 more ties per 100 rounds against papers, 13 against movers, 8 against scanners, 9 against stones.
 - **Every gain of the lab so far went the other way.** Joins (#327, #337) and the sprints from them turned losses into ties, and a panel of papers did the same to our scanners (`343-scissors`, +34.9 ties, −0.6 wins). The selection pays a tie a third of a win, and a warrior that ties 80 rounds of 100 has no cheap step left there; #345 (`--tie-points 0.5`) asks whether paying less for a tie makes the evolver look for kills.
 - Arvon, Azathoth and pst_v4 give the same wins, losses and ties against every kind to the tenth.
+
+## Ties worth half a point in the selection: `345-ties` (#345)
+
+6th December 2026, a sprint of the lab (`experiments/345-ties.json`): 16 islands from Jagged Automaton IV (164.5 against the 1,107; 11.4 wins, 8.7 losses, 79.9 ties per 100 rounds against the 321 papers) on lists, with the changes of `339-mutable`, to batch 50, seed 671, `42evolve` of db9e133. The odd islands select with a tie worth 1 (the control), the even ones with `--tie-points 0.5` (the screen, the push-off, the estimate; the bench stays 3/1/0). The question behind it is the wins against papers: our best ties where the hill's best win (the section above), and the default selection gives a win only 2 points more than a tie.
+
+```sh
+node tools/lab.mjs verdict 345-ties
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 345-ties-671 | 25 | tie1 | 8 | 164.5 | 0.4 | 165.0 (Nervous Hornet II, island 3) |  |  |  |
+| 345-ties-671 | 25 | tie05 | 8 | 164.4 | 0.4 | 164.8 (Eternal Squid VI, island 4) | −0.1 | 0.20 | −0.50 |
+| 345-ties-671 | 50 | tie1 | 8 | 164.5 | 0.4 | 165.2 (Cosmic Hornet V, island 3) |  |  |  |
+| 345-ties-671 | 50 | tie05 | 8 | 164.3 | 0.4 | 165.0 (Unruly Python II, island 2) | −0.2 | 0.20 | −0.83 |
+
+One seed, 3.5 hours: z ≤ 0 after the first sprint drops the arm.
+
+- **Neither arm moves.** M is 164.5 and 164.3 at batch 50, the start 164.5: 50 batches from Jagged Automaton IV change nothing, with either selection. All 48 warriors on top of the islands are papers of 78 to 97 lines, the start's design (`tools/run-report.mjs`).
+- **The best of each arm**, benched by itself at seeds 1 to 3: Cosmic Hornet V (tie1, island 3, warrior 883 of batch 47) 164.28, 164.58, 164.62, a mean of **164.49**; Unruly Python II (tie05, island 2, warrior 845 of batch 44) 164.25, 163.90, 164.01, a mean of 164.05. Jagged Automaton IV, benched again next to them: 164.33, 164.62, 164.60, a mean of 164.52. No new best, so nothing goes into `warriors/evolved/94nop/` and no `--optimize` (rule 3 of #345).
+- **Rule 2 of #345, the wins: no.** The 16 `best.red` against the 1,107 at seed 1, wins, losses and ties per 100 rounds against the 321 papers, mean ± std. error over the 8 islands of each arm:
+
+| arm | all | wins against papers | losses | ties | most wins |
+|---|---|---|---|---|---|
+| tie1 | 164.2 | 11.4 ± 0.19 | 8.5 | 80.1 | 11.8 |
+| tie05 | 164.0 | 11.6 ± 0.09 | 8.8 | 79.6 | 11.9 |
+
+  The rule asked for 13.4 wins for the tie arm's best; Unruly Python II has 11.4 (11.2 and 11.4 at seeds 2 and 3), and no island of the arm has more than 11.9. Against movers, scanners and stones the two bests are within 1.3 of Jagged Automaton IV (by kind at seed 1: 114.0 and 114.2 against papers, its 114.1).
+
+The selection was different: the panel averages of the tie arm's top members are 99 to 112, those of the control 126 to 132, so a tie counted for less there. The children it chose from were the same, and none of them won more. What a selection pays for wins doesn't help when no change makes them.
+
+**Verdict: drop.** A tie worth 0.5 in the selection ends 0.2 ± 0.2 below the default after 50 batches from Jagged Automaton IV and adds 0.2 ± 0.2 wins against papers per 100 rounds. `--tie-points` stays at 1 by default.
