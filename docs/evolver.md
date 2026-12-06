@@ -2130,3 +2130,68 @@ By kind (`tools/hill-kinds.mjs --bench`, seed 1; wins, losses and ties per 100 r
 **Rule 2 of #339, the wins: no.** The range arm's best has 11.7 wins against papers, 0.3 below the start, where the rule asked for 2 above. A raccoon tuned inside the join, the djinn held still, doesn't learn to win against papers in 25 batches; the hand test had said as much (one change in the range is worse 56% of the time, against 36% on the whole warrior). So the alternating sprint that rule 2 would have opened isn't run.
 
 **Verdict: drop.** Changes held to the donor and the boot of a join score 0.3 ± 0.13 below changes on the whole warrior after 25 batches, and win no more against papers. `--mutable` stays, off by default.
+
+## Scanners with a panel of papers: `343-scissors` (#343)
+
+6th December 2026, a sprint of the lab (`experiments/343-scissors.json`): 16 islands from 8 of our scanners, `--island-panels kinds --migrate 0` with the base of `184-paper-panel`, to batch 50, seed 661, `42evolve` of b6e0e26. Islands 2n−1 and 2n start from the nth scanner; the odd islands have the mixed panel of `own` (the control), the even ones `--panel-kind paper`, the 30 strongest papers of the pick's sample. Our scanners lose to papers (2.4 to 11.1 wins and 38 to 85 losses per 100 rounds), so #332 had no wins against papers to bring into a join. The question: does a panel of papers make a scanner into scissors, 20 or more wins per 100 rounds against papers and 120 or more in total (rule 1 of #343)?
+
+```sh
+node tools/lab.mjs verdict 343-scissors
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 343-scissors-661 | 25 | mixed | 8 | 134.8 | 8.3 | 143.3 (Zesty Mammoth III, island 5) |  |  |  |
+| 343-scissors-661 | 25 | paper | 8 | 119.1 | 9.0 | 133.8 (Glitchy Phantom III, island 6) | −15.7 | 4.33 | −3.63 |
+| 343-scissors-661 | 50 | mixed | 8 | 135.2 | 8.1 | 143.4 (Jagged Mammoth III, island 5) |  |  |  |
+| 343-scissors-661 | 50 | paper | 8 | 120.6 | 8.2 | 133.8 (best.red, island 6) | −14.5 | 4.09 | −3.56 |
+
+1.4 hours, `"rule": "none"`. The 16 `best.red` against the 1,107 at seed 1, by kind (`tools/hill-kinds.mjs --bench`; wins, losses and ties per 100 rounds against the 321 papers), each scanner with its two islands:
+
+| start | arm | best.red | lines | all | paper | mover | scanner | stone | other | wins, losses, ties against papers |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Spiky Mongoose XVI (142.9) | mixed | Lunar Puffin VI | 4 | 142.4 | 44.7 | 118.7 | 197.3 | 201.4 | 220.1 | 7.7, 70.7, 21.6 |
+| | paper | Cunning Porcupine V | 84 | 125.4 | 81.2 | 121.3 | 133.1 | 154.9 | 214.8 | 4.3, 27.5, 68.2 |
+| Cranky Mongoose VI (142.7) | mixed | Gilded Troll IV | 4 | 142.4 | 52.1 | 123.0 | 189.5 | 197.4 | 220.5 | 7.8, 63.4, 28.8 |
+| | paper | Jade Gecko VIII | 25 | 123.7 | 73.7 | 124.2 | 128.3 | 158.0 | 215.0 | 4.3, 34.8, 61.0 |
+| Restless Gremlin (139.3) | mixed | Tiny Mammoth II | 4 | 142.5 | 52.4 | 119.7 | 191.6 | 198.0 | 219.4 | 7.5, 62.7, 29.8 |
+| | paper | Glitchy Phantom III | 26 | 133.9 | 71.1 | 125.2 | 148.8 | 177.7 | 227.1 | 7.4, 43.7, 49.0 |
+| Eager Ferret II (135.7) | mixed | Recursive Ferret | 4 | 135.7 | 46.9 | 122.7 | 180.0 | 186.8 | 228.7 | 6.3, 65.7, 28.0 |
+| | paper | Keen Termite VI | 17 | 122.8 | 68.3 | 124.6 | 126.2 | 159.8 | 229.4 | 5.3, 42.3, 52.4 |
+| Rowdy Stingray (135.6) | mixed | Eternal Bumblebee III | 4 | 133.4 | 45.2 | 120.4 | 176.6 | 185.0 | 222.9 | 5.6, 65.9, 28.5 |
+| | paper | Jagged Eel II | 9 | 114.5 | 88.3 | 134.3 | 107.1 | 123.4 | 226.5 | 9.9, 31.5, 58.5 |
+| Zesty Coyote (131.0) | mixed | Spinning Zombie V | 4 | 133.1 | 45.6 | 122.2 | 174.0 | 184.4 | 224.0 | 5.7, 65.8, 28.5 |
+| | paper | Crimson Python VI | 27 | 115.2 | 86.7 | 121.9 | 103.9 | 136.2 | 215.2 | 2.6, 18.6, 78.8 |
+| Scarlet Dodo II (125.0) | mixed | Rabid Hornet VI | 4 | 129.8 | 39.8 | 121.7 | 167.9 | 183.0 | 226.1 | 5.8, 71.7, 22.5 |
+| | paper | Iron Squid V | 13 | 120.1 | 91.0 | 127.2 | 109.4 | 140.9 | 219.5 | 8.4, 25.8, 65.8 |
+| Undying Imp (115.6) | mixed | Velvet Gecko | 3 | 118.5 | 39.6 | 119.5 | 153.6 | 159.4 | 212.9 | 4.1, 68.6, 27.3 |
+| | paper | Unruly Termite V | 18 | 106.6 | 70.3 | 118.3 | 100.8 | 128.4 | 208.4 | 3.2, 36.0, 60.8 |
+
+The paired difference, paper minus mixed, mean ± std. error over the 8 scanners:
+
+| | paper | mover | scanner | stone | other | all | wins against papers | losses | ties |
+|---|---|---|---|---|---|---|---|---|---|
+| mixed | 45.8 | 121.0 | 178.8 | 186.9 | 221.8 | 134.7 | 6.3 | 66.8 | 26.9 |
+| paper | 78.8 | 124.6 | 119.7 | 147.4 | 219.5 | 120.3 | 5.7 | 32.5 | 61.8 |
+| paper − mixed | +33.0 ± 4.2 | +3.6 ± 1.7 | −59.1 ± 3.3 | −39.5 ± 4.7 | −2.3 ± 2.0 | −14.5 ± 1.5 | −0.6 ± 1.0 | −34.3 ± 3.7 | +34.9 ± 3.9 |
+
+- **No scissors.** The most wins against papers in the paper arm are Jagged Eel II's 9.9 per 100 rounds, at 114.5 in total; rule 1 asked for 20 and 120. Over the 8 scanners the wins moved by −0.6 ± 1.0: the panel of papers took 34 losses per 100 rounds and made them ties, the same trade as every join and sprint on our papers (#327 to #339), and paid for it with 59 points against scanners and 40 against stones.
+- **How they tie: more processes.** Every `best.red` of the paper arm grew, from 3 to 5 lines to 9 to 84, and 7 of the 8 have about 240 processes after 4,000 instructions where the mixed arm's have 58 (`tools/style.mjs`; Iron Squid V has 59 and ties with 814 copies of its code instead). A warrior that a paper's bombs can't kill in time ties. 6 of the 8 still measure as scanners; Jagged Eel II is a stone, Unruly Termite V writes fields without copies. The top 3 of islands 8 and 10 are stones and those of island 12 papers (`tools/run-report.mjs`).
+- **The mixed arm kept its designs.** All 8 `best.red` are the 3- or 4-line scan of their start (`SPL MOV MOV DJN`, `SPL MOV DJN`), within 4.8 points of it; Restless Gremlin's mixed island went from 5 lines to 4 and from 139.3 to 142.5.
+- **No `--optimize`**: the best of the experiment, Tiny Mammoth II (142.5), is 22 points under Jagged Automaton IV, more than any search has found (7.5 at most, #309).
+
+**Verdict: report, and rule 2 of #343: drop.** A panel of papers doesn't turn our scanners into scissors in 50 batches; it turns them into warriors that tie papers with many processes, and the total falls by 14.5 ± 1.5. Wins against papers are what neither a panel nor a join has found so far; #345 (`--tie-points 0.5`) asks whether a selection that pays less for a tie looks for them.
+
+## Our best and the hill's best 20 by wins, losses and ties
+
+6th December 2026, without a run: the hill's best 20 (#245) and Jagged Automaton IV, each benched against the 1,107 at seed 1 (`tools/tournament.mjs --bench --json`), wins, losses and ties per 100 rounds against each kind (the kinds of `tools/hill-kinds.mjs`). The best 20 fall into two groups by their wins against papers: 10 with 17 to 28 (Arvon, Azathoth, pst_v4, Borgir, Hullabaloo, Hullab3loo, King of Metal, Tolypeutes, lzma2, Shadow Weaver; 182.0 on average) and 10 with 41 to 57 (Kaitain, King Cobra, The Collective, Kusanagi, Excalibur, Discord (decoy), clrsrc, Ghost Murmur, Escaped Experiment, HazyLazy C 11; 181.3).
+
+| warrior | against papers | movers | scanners | stones |
+|---|---|---|---|---|
+| Jagged Automaton IV (164.5) | 11.4, 8.7, 79.9 | 35.9, 8.4, 55.7 | 52.8, 28.2, 18.9 | 56.5, 20.1, 23.4 |
+| the 10 of the best 20 with fewer wins against papers | 25.5, 15.1, 59.4 | 45.8, 11.7, 42.5 | 63.9, 25.3, 10.8 | 63.5, 22.2, 14.3 |
+| the other 10 | 47.4, 28.4, 24.3 | 59.9, 26.0, 14.0 | 57.7, 35.4, 6.9 | 58.8, 32.7, 8.6 |
+
+- **Our best loses no more than the hill's best; it kills less.** Against every kind Jagged Automaton IV has as few losses as the first group or fewer (8.7 against papers where they have 15.1), and against papers, movers and stones fewer than both groups. The whole gap is ties that the hill's best turn into wins: 20 more ties per 100 rounds against papers, 13 against movers, 8 against scanners, 9 against stones.
+- **Every gain of the lab so far went the other way.** Joins (#327, #337) and the sprints from them turned losses into ties, and a panel of papers did the same to our scanners (`343-scissors`, +34.9 ties, −0.6 wins). The selection pays a tie a third of a win, and a warrior that ties 80 rounds of 100 has no cheap step left there; #345 (`--tie-points 0.5`) asks whether paying less for a tie makes the evolver look for kills.
+- Arvon, Azathoth and pst_v4 give the same wins, losses and ties against every kind to the tenth.
