@@ -1,0 +1,15 @@
+{
+  "issue": 345,
+  "name": "ties",
+  "question": "From Jagged Automaton IV (164.5 against the 1,107, #337; 11.4 wins, 8.7 losses, 79.9 ties per 100 rounds against the 321 papers of the hill), on lists with the changes of 339-mutable, do islands that select with a tie worth 0.5 points (--tie-points 0.5: the screen, the push-off, the estimate; what scores the run stays 3/1/0) score more against the whole '94 hill than islands that select with a tie worth 1? The question behind it is the wins against papers: with 80 ties of 100 the cheap step from a loss to a tie is gone, and the default selection gives a win only 2 points more than a tie. Rule 2 of #345 benches the best warrior of each arm by kind, with wins, losses and ties against the papers; 13.4 or more wins per 100 rounds for the tie arm is a result even when the total drops.",
+  "bed": "sprint",
+  "commit": "db9e133",
+  "start": "warriors/evolved/94nop/jagged-automaton-iv.red",
+  "base": ["--opponents", "warriors/koenigstuhl/94nop", "--islands", "16", "--island-panels", "own", "--migrate", "0", "--genome", "list", "--changes", "opcode=81,modifier=81,a-mode=54,b-mode=54,a-operand=108,b-operand=108,org=27,replace=27,insert=100,delete=100,duplicate=70,move=70,crossover-insert=60,crossover-replace=60"],
+  "arms": [
+    { "name": "tie1", "options": "" },
+    { "name": "tie05", "options": "--tie-points 0.5" }
+  ],
+  "seeds": [671, 672],
+  "budgetHours": 7.8
+}
