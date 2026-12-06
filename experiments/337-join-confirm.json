@@ -1,0 +1,18 @@
+{
+  "issue": 337,
+  "name": "join-confirm",
+  "question": "The confirmation of 327-join (+2.4 +- 0.3) and 337-join-tuned (+1.7 +- 0.3) in one run, to batch 200 on a new seed: from Wobbly Djinn III, optimized, on lists, do islands with --join 60 and our 13 papers as donors, and islands with --join 60 and the 16 papers #184 tuned against papers, still score more against the whole '94 hill than plain islands, and do they keep climbing past batch 50? 15 islands, 5 per arm, 42evolve of a8b8624 as in both.",
+  "bed": "sprint",
+  "commit": "a8b8624",
+  "start": "warriors/evolved/94nop/wobbly-djinn-iii-optimized.red",
+  "base": ["--opponents", "warriors/koenigstuhl/94nop", "--islands", "15", "--island-panels", "own", "--migrate", "0", "--genome", "list", "--changes", "opcode=81,modifier=81,a-mode=54,b-mode=54,a-operand=108,b-operand=108,org=27,replace=27,insert=100,delete=100,duplicate=70,move=70,crossover-insert=60,crossover-replace=60"],
+  "arms": [
+    { "name": "plain", "options": "" },
+    { "name": "papers", "options": "--join 60 --donors /home/martinus/42evolve.lab/join-327/donors" },
+    { "name": "tuned", "options": "--join 60 --donors /home/martinus/42evolve.lab/join-337/donors" }
+  ],
+  "checkpoints": [25, 50, 100, 150, 200],
+  "seeds": [643],
+  "budgetHours": 15,
+  "approved": "Martin, 6th December 2026, in the session: the confirmation run of #327 and #337, about 14 hours"
+}
