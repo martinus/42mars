@@ -2099,3 +2099,34 @@ The same trade as every join so far: losses against papers become ties (22.3 to 
 **No `--optimize` for Jagged Automaton IV.** Rule 2 of #337 asked for it. The two searches on warriors of the same kind, the best of a sprint with a join, left Keen Weasel VIII at ±0 (#327) and Humble Lemur VI at +0.1 (#323); the issue has 0.8 of its 8 hours left, and the search runs only while the queue has nothing to play. It is a gain to expect from nothing we measured.
 
 **Verdict: keep.** `--join 60` with the papers that #184 tuned against papers as donors moves the mean by +1.7 ± 0.3 over `--join 60` with our 13 papers, from Wobbly Djinn III, optimized. The confirmation run waits for Martin, together with `327-join`'s.
+
+## A join whose donor evolves inside it: `339-mutable` (#339)
+
+6th December 2026, a sprint of the lab (`experiments/339-mutable.json`): 16 islands from Djinn Raccoon (`warriors/djinn-raccoon.red`, join 85 of #337's hand test: Unstable Raccoon IV in front of Wobbly Djinn III, optimized, with a boot that copies it 3,889 cells away; 163.9 against the 1,107 at seeds 1 to 3) on lists, with the changes of `327-join` without `--join`, seed 651, `42evolve` of c3b73c4. The odd islands change the whole warrior (the control), the even ones only the raccoon and the boot (`--mutable 0-11,47-63`, the djinn held still). The question behind it is the wins against papers: every join so far turned losses against papers into ties, and a donor tuned inside the join, with the rest held still, might learn to win.
+
+```sh
+node tools/lab.mjs verdict 339-mutable
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 339-mutable-651 | 25 | whole | 8 | 164.2 | 0.2 | 164.4 (Iron Daemon V, island 3) |  |  |  |
+| 339-mutable-651 | 25 | range | 8 | 163.9 | 0.3 | 164.4 (Jagged Worm IV, island 8) | −0.3 | 0.13 | −2.17 |
+
+The sprint stopped by its rule at batch 25 (both arms at z ≤ −2 is the stop; the range arm was alone and at −2.17), 1.8 hours. The range arm stays at its start (M 163.9), the whole arm gains 0.3 in 25 batches.
+
+- **All 48 warriors on top of the islands are papers** (`tools/run-report.mjs`).
+- **The best of each arm**, benched by itself at seeds 1 to 3: Iron Daemon V (whole, island 3, warrior 507, 72 lines) 164.2, 164.6, 164.8, a mean of **164.5**; Jagged Worm IV (range, island 8, warrior 418, 68 lines) 164.1, 164.1, 164.3, a mean of 164.2. Jagged Automaton IV, benched again next to them: 164.3, 164.6, 164.6. Iron Daemon V ties it to the second decimal (164.52 both), so it isn't added to `warriors/evolved/94nop/` and gets no `--optimize`: rule 3 of #339 named Humble Lemur VI's 164.4 because it was the best when the issue was written, and the best is 164.5 now.
+
+By kind (`tools/hill-kinds.mjs --bench`, seed 1; wins, losses and ties per 100 rounds against the 321 papers):
+
+| warrior | all | paper | mover | scanner | stone | other | wins, losses, ties against papers |
+|---|---|---|---|---|---|---|---|
+| Djinn Raccoon (the start) | 163.9 | 113.0 | 161.8 | 179.8 | 192.5 | | 12.0, 10.9, 77.1 |
+| Iron Daemon V (whole, island 3) | 164.2 | 112.4 | 162.1 | 181.1 | 192.5 | 269.8 | 11.7, 11.0, 77.3 |
+| Jagged Worm IV (range, island 8) | 164.1 | 112.3 | 161.4 | 179.9 | 193.4 | 270.7 | 11.7, 11.1, 77.3 |
+| Jagged Automaton IV (#337) | 164.3 | 114.1 | 163.5 | 177.5 | 192.9 | 272.9 | 11.4, 8.7, 79.9 |
+
+**Rule 2 of #339, the wins: no.** The range arm's best has 11.7 wins against papers, 0.3 below the start, where the rule asked for 2 above. A raccoon tuned inside the join, the djinn held still, doesn't learn to win against papers in 25 batches; the hand test had said as much (one change in the range is worse 56% of the time, against 36% on the whole warrior). So the alternating sprint that rule 2 would have opened isn't run.
+
+**Verdict: drop.** Changes held to the donor and the boot of a join score 0.3 ± 0.13 below changes on the whole warrior after 25 batches, and win no more against papers. `--mutable` stays, off by default.
