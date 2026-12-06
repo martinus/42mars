@@ -1,0 +1,16 @@
+{
+  "issue": 343,
+  "name": "scissors",
+  "question": "From 8 of our scanners (Spiky Mongoose XVI, Cranky Mongoose VI, Restless Gremlin, Eager Ferret II, Rowdy Stingray, Zesty Coyote, Scarlet Dodo II, Undying Imp: 2.4 to 11.1 wins and 38 to 85 losses per 100 rounds against the 321 papers of the hill), island n of each arm from the nth of them, do islands whose panel is the 30 strongest papers of the pick's sample (--island-panels kinds, --panel-kind paper) become scissors: a best.red with 20 or more wins per 100 rounds against papers and 120 or more in total? The control has the mixed panel of its own island. Every join so far turned losses against papers into ties, never into wins (#337), and #332's scanners had no wins against papers to bring in. No rule: the 16 best.red are benched against the 1,107 at seed 1 and by kind, with wins, losses and ties against the papers (rule 1 of #343), and the paired difference against papers says how far a panel of papers moved them.",
+  "bed": "sprint",
+  "commit": "b6e0e26",
+  "start": "/home/martinus/42evolve.lab/start-343",
+  "base": ["--opponents", "warriors/koenigstuhl/94nop", "--islands", "16", "--island-panels", "kinds", "--migrate", "0", "--changes", "opcode=81,modifier=81,a-mode=54,b-mode=54,a-operand=108,b-operand=108,org=27,replace=27,insert=100,delete=100,duplicate=70,move=70,crossover-insert=60,crossover-replace=60,repeat=30,count=40,fold=30,unroll=15,index=40,expression=40,constant=40,extract=20,parameter=20,call=25,inline=10,transplant=15"],
+  "arms": [
+    { "name": "mixed", "options": "" },
+    { "name": "paper", "options": "--panel-kind paper" }
+  ],
+  "seeds": [661],
+  "rule": "none",
+  "budgetHours": 5
+}
