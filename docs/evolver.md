@@ -2227,3 +2227,57 @@ One seed, 3.5 hours: z ≤ 0 after the first sprint drops the arm.
 The selection was different: the panel averages of the tie arm's top members are 99 to 112, those of the control 126 to 132, so a tie counted for less there. The children it chose from were the same, and none of them won more. What a selection pays for wins doesn't help when no change makes them.
 
 **Verdict: drop.** A tie worth 0.5 in the selection ends 0.2 ± 0.2 below the default after 50 batches from Jagged Automaton IV and adds 0.2 ± 0.2 wins against papers per 100 rounds. `--tie-points` stays at 1 by default.
+
+## The confirmation of the joins: `337-join-confirm` (#337)
+
+6th–7th December 2026, a confirmation of the lab on Martin's word (`experiments/337-join-confirm.json`, test bed 4): one sprint from Wobbly Djinn III, optimized, on lists, 15 islands, 5 per arm, to batch 200, seed 643, `42evolve` of a8b8624 as in `327-join` and `337-join-tuned`. Island i has arm (i − 1) mod 3: `plain` (the control), `papers` (`--join 60` with the 13 papers of #327) and `tuned` (`--join 60` with the 16 papers that #184 tuned against papers, `~/42evolve.lab/join-337/donors`).
+
+```sh
+node tools/lab.mjs verdict 337-join-confirm
+```
+
+| run | batch | arm | tries | mean | std. dev. | best | minus control | std. error | z |
+|---|---|---|---|---|---|---|---|---|---|
+| 337-join-confirm-643 | 25 | plain | 5 | 159.9 | 0.1 | 160.1 (Jolly Automaton III, island 10) |  |  |  |
+| 337-join-confirm-643 | 25 | papers | 5 | 161.7 | 0.9 | 163.2 (Cunning Tardigrade III, island 2) | +1.8 | 0.43 | +4.28 |
+| 337-join-confirm-643 | 25 | tuned | 5 | 163.1 | 0.6 | 163.5 (Bouncy Basilisk IV, island 6) | +3.2 | 0.28 | +11.66 |
+| 337-join-confirm-643 | 50 | plain | 5 | 159.9 | 0.2 | 160.2 (Merry Automaton VI, island 10) |  |  |  |
+| 337-join-confirm-643 | 50 | papers | 5 | 162.3 | 0.5 | 163.2 (Cunning Tardigrade III, island 2) | +2.4 | 0.25 | +9.63 |
+| 337-join-confirm-643 | 50 | tuned | 5 | 163.3 | 0.8 | 164.0 (Wild Basilisk VIII, island 6) | +3.4 | 0.35 | +9.64 |
+| 337-join-confirm-643 | 75 | plain | 5 | 160.0 | 0.2 | 160.4 (Sly Automaton VIII, island 10) |  |  |  |
+| 337-join-confirm-643 | 75 | papers | 5 | 162.1 | 0.3 | 162.7 (Infinite Tardigrade XI, island 2) | +2.1 | 0.17 | +12.82 |
+| 337-join-confirm-643 | 75 | tuned | 5 | 163.4 | 0.7 | 164.2 (Yawning Basilisk XIV, island 6) | +3.4 | 0.34 | +10.01 |
+| 337-join-confirm-643 | 100 | plain | 5 | 160.0 | 0.3 | 160.6 (Wicked Automaton VIII, island 10) |  |  |  |
+| 337-join-confirm-643 | 100 | papers | 5 | 162.0 | 0.6 | 162.6 (Volatile Tardigrade XII, island 2) | +2.0 | 0.29 | +6.87 |
+| 337-join-confirm-643 | 100 | tuned | 5 | 163.2 | 0.7 | 164.0 (Tiny Basilisk XIII, island 6) | +3.2 | 0.35 | +9.29 |
+| 337-join-confirm-643 | 125 | plain | 5 | 160.0 | 0.3 | 160.4 (Spiky Automaton XI, island 10) |  |  |  |
+| 337-join-confirm-643 | 125 | papers | 5 | 162.0 | 0.5 | 162.6 (Noble Tardigrade XII, island 2) | +2.0 | 0.26 | +7.78 |
+| 337-join-confirm-643 | 125 | tuned | 5 | 163.3 | 0.7 | 164.0 (Velvet Jellyfish XIX, island 12) | +3.3 | 0.33 | +10.26 |
+| 337-join-confirm-643 | 150 | plain | 5 | 160.0 | 0.2 | 160.4 (Golden Automaton XIII, island 10) |  |  |  |
+| 337-join-confirm-643 | 150 | papers | 5 | 162.0 | 0.6 | 162.7 (Eternal Pangolin XV, island 5) | +2.0 | 0.28 | +7.13 |
+| 337-join-confirm-643 | 150 | tuned | 5 | 163.3 | 0.7 | 164.1 (Yawning Jellyfish XIV, island 12) | +3.3 | 0.35 | +9.34 |
+| 337-join-confirm-643 | 175 | plain | 5 | 160.0 | 0.3 | 160.4 (Sly Automaton XIX, island 10) |  |  |  |
+| 337-join-confirm-643 | 175 | papers | 5 | 162.0 | 0.6 | 162.7 (Lunar Pangolin XIV, island 5) | +2.0 | 0.30 | +6.56 |
+| 337-join-confirm-643 | 175 | tuned | 5 | 163.3 | 0.7 | 164.1 (Yawning Jellyfish XIV, island 12) | +3.3 | 0.35 | +9.48 |
+| 337-join-confirm-643 | 200 | plain | 5 | 160.0 | 0.3 | 160.4 (Wild Automaton XXVI, island 10) |  |  |  |
+| 337-join-confirm-643 | 200 | papers | 5 | 162.0 | 0.7 | 162.7 (Hollow Pangolin XXIII, island 5) | +2.0 | 0.32 | +6.33 |
+| 337-join-confirm-643 | 200 | tuned | 5 | 163.4 | 0.8 | 164.2 (Jolly Jellyfish XXV, island 12) | +3.4 | 0.37 | +9.22 |
+
+13.0 of the 15 hours.
+
+- **Both joins hold on a new seed.** `papers` +2.0 ± 0.3 over plain at batch 200 (+2.4 in `327-join`), `tuned` +3.4 ± 0.4; `tuned` over `papers` is +1.4 here (+1.7 ± 0.3 in `337-join-tuned`).
+- **Nothing climbs past batch 50.** The means of the arms at batches 50 and 200: plain 159.9 and 160.0, papers 162.3 and 162.0, tuned 163.3 and 163.4. After batch 50 only island 12 (tuned) gains more than 0.5 (163.5 to 164.2), and no arm's mean moves by more than 0.3. From a design that is there, a sprint has what it finds by batch 50, and 150 more batches are 9.5 hours for nothing.
+- **All 45 warriors on top of the islands are papers** (`tools/run-report.mjs`).
+- **The best of the run**, Jolly Jellyfish XXV (tuned, island 12, 164.2 at batch 200), benched by itself: 163.9, 163.4, 163.9 at seeds 1 to 3, a mean of 163.7, below Jagged Automaton IV's 164.5. Nothing goes into `warriors/evolved/94nop/`, and no `--optimize` (three searches on the best of a sprint with a join found nothing, #337).
+
+By kind (`tools/hill-kinds.mjs --bench`, seed 1; wins, losses and ties per 100 rounds against the 321 papers), the `best.red` of the best island of each arm:
+
+| warrior | all | paper | mover | scanner | stone | other | wins, losses, ties against papers |
+|---|---|---|---|---|---|---|---|
+| Sly Automaton VIII (plain, island 10) | 159.7 | 100.4 | 152.2 | 183.6 | 193.9 | 259.8 | 11.4, 22.4, 66.3 |
+| Toxic Pangolin X (papers, island 5) | 161.9 | 110.5 | 159.6 | 178.3 | 190.1 | 268.9 | 10.3, 10.0, 79.7 |
+| Jolly Jellyfish XXV (tuned, island 12) | 163.9 | 114.9 | 163.3 | 177.4 | 190.9 | 272.8 | 12.1, 9.3, 78.6 |
+
+The plain arm stays where the djinn started (100.6 against papers, 22.3 losses). Both joins make the trade of every join so far: losses against papers become ties, the wins stay at 10 to 12, and 5 to 6 points against scanners go.
+
+**Verdict: keep, confirmed.** `--join 60` with papers tuned against papers as donors is the best way we have from a paper: +3.4 ± 0.4 over plain islands at batch 200 on a third seed. `join` stays an option, off by default, since it needs a folder of donors. Sprints from a design stop at batch 50: what comes after it is noise.
