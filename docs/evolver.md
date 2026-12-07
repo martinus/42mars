@@ -2281,3 +2281,51 @@ By kind (`tools/hill-kinds.mjs --bench`, seed 1; wins, losses and ties per 100 r
 The plain arm stays where the djinn started (100.6 against papers, 22.3 losses). Both joins make the trade of every join so far: losses against papers become ties, the wins stay at 10 to 12, and 5 to 6 points against scanners go.
 
 **Verdict: keep, confirmed.** `--join 60` with papers tuned against papers as donors is the best way we have from a paper: +3.4 ± 0.4 over plain islands at batch 200 on a third seed. `join` stays an option, off by default, since it needs a folder of donors. Sprints from a design stop at batch 50: what comes after it is noise.
+
+## One change at a time against papers: `42spectrum` on Jagged Automaton IV (#345)
+
+7th December 2026, a hand test after `345-ties` (`~/42evolve.lab/ties-345/spectrum2.sh`, 55 minutes): does any single change of a list make our best win more against papers? `42spectrum` on Jagged Automaton IV against the 321 papers of the hill, one call per kind, 200 children each, the whole warrior mutable, 50 rounds and 200 to confirm:
+
+```sh
+42spectrum --opponents <the 321 papers> --panel 321 --children 200 --rounds 50 --confirm-rounds 200 \
+  --seed 1 --threads 32 --changes <kind> --mutable 0-79 --write children jagged-automaton-iv.red
+```
+
+Jagged Automaton IV scores 115.1 against the papers. Children of 200 in percent, the mean change in points and the best confirmed one:
+
+| change | identical | fatal | worse | same | better, confirmed | mean Δ | best |
+|---|---|---|---|---|---|---|---|
+| opcode | 7.5 | 6.5 | 16.5 | 64.5 | 5.0 | −4.7 | +3.6 |
+| modifier | 45.0 | 3.0 | 13.5 | 36.5 | 2.0 | −4.0 | +3.3 |
+| a-mode | 14.0 | 4.0 | 20.5 | 60.0 | 1.5 | −4.2 | +3.3 |
+| b-mode | 18.5 | 5.5 | 13.0 | 62.0 | 1.0 | −4.0 | +3.1 |
+| a-operand | 3.5 | 5.5 | 22.0 | 66.0 | 3.0 | −4.4 | +3.3 |
+| b-operand | 2.0 | 3.0 | 18.5 | 76.0 | 0.5 | −3.4 | +2.9 |
+| org | 1.0 | 84.5 | 14.5 | 0.0 | 0.0 | −90.6 | |
+| replace | 0.0 | 6.5 | 28.5 | 58.5 | 6.5 | −9.1 | +3.5 |
+| insert | 0.0 | 7.5 | 28.0 | 62.5 | 2.0 | −11.0 | +3.0 |
+| delete | 0.0 | 5.0 | 52.5 | 36.0 | 6.5 | −10.3 | +3.3 |
+| duplicate | 0.0 | 6.0 | 27.0 | 66.5 | 0.5 | −9.4 | +1.9 |
+| move | 0.5 | 17.0 | 30.5 | 46.0 | 6.0 | −18.4 | +3.5 |
+| crossover-insert | 0.0 | 6.0 | 25.0 | 67.5 | 1.5 | −8.3 | +3.0 |
+| crossover-replace | 0.0 | 13.0 | 31.0 | 52.5 | 3.5 | −14.6 | +3.5 |
+| related-opcode | 0.5 | 0.0 | 15.0 | 83.0 | 1.5 | −1.9 | +1.9 |
+| related-mode | 12.5 | 3.0 | 17.5 | 64.0 | 2.5 | −4.0 | +3.3 |
+| shared-constant | 0.5 | 0.0 | 12.5 | 87.0 | 0.0 | −0.7 | |
+| tune | 0.0 | 0.0 | 5.0 | 95.0 | 0.0 | −0.3 | |
+| random-loop | 0.0 | 9.0 | 20.5 | 70.5 | 0.0 | −11.9 | |
+| shared-target | 0.0 | 0.5 | 9.0 | 90.5 | 0.0 | −1.0 | |
+
+87 of the 3,800 children are confirmed better, by up to 3.6 points. Each benched against the 321 papers, 100 rounds, seed 1 (wins, losses, ties per 100 rounds):
+
+| | score | wins | losses | ties |
+|---|---|---|---|---|
+| Jagged Automaton IV | 115.1 | 11.8 | 8.5 | 79.8 |
+| the 87 children, mean | 117.9 | 11.1 | 4.3 | 84.6 |
+| the most wins of the 87 | | 11.9 | | |
+
+- **No single change wins more against papers.** All 87 gain by turning half of the losses into ties; none has 0.1 wins more than its parent.
+- **83 of the 87 break the same part**: 80 change an instruction between 11 and 17 (counted from 0), the paper the boot starts, and 3 the `SPL` at 76 that starts it. A copy with that paper broken loses less to papers (PRION-6 34 losses of 100 to 8, Tyrant 32 to 9).
+- **Against the hill that part is worth more than it costs.** The 8 best children by score against papers, benched against the 1,107 at seed 1: 154.3 to 157.6, where Jagged Automaton IV has 164.3. They lose 9 more rounds of 100 against scanners and stones.
+
+So from our best, neither a single change (this test) nor the constants, fields and pairs of `--optimize` (#337, 0 steps) nor a selection that pays less for a tie (`345-ties`) gives wins against papers. What is left is a design that kills papers, the question of #281.
